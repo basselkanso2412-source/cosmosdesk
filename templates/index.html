@@ -145,6 +145,7 @@
       <button id="nav-events"    class="nav-btn" data-tab="events">Sky Events</button>
       <button id="nav-debunked"  class="nav-btn" data-tab="debunked">Debunked</button>
       <button id="nav-scale"     class="nav-btn" data-tab="scale">Universe Scale</button>
+      <button id="nav-finetune"  class="nav-btn" data-tab="finetune">Fine-Tuning Lab</button>
       <button id="nav-media"     class="nav-btn" data-tab="media">Media</button>
       <button id="nav-articles"  class="nav-btn" data-tab="articles">Articles</button>
       <button id="nav-fallacies" class="nav-btn" data-tab="fallacies">Fallacy Spotter</button>
@@ -557,6 +558,32 @@
           </div>
           <input type="range" id="scale-slider" class="scale-slider" min="0" max="23" step="1" value="12">
           <div class="scale-counter">Level <span id="scale-step">13</span> of 24 — <span id="scale-exp"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── FINE-TUNING LAB ───────────────────────────────────────────────── -->
+    <div id="finetune-panel" class="tab-panel">
+      <div class="ft-tab">
+        <div class="panel-header">
+          <h2>Fine-Tuning Lab</h2>
+          <p>Each constant sits in a narrow life-permitting window (the green band). Nudge one dial and the universe usually dies — but the windows aren't fixed: move a <em>partner</em> constant and they shift. Vary the dials <em>together</em> and you can find whole new universes that still work. Fine-tuning is real; a fine-tuner isn't the only explanation.</p>
+        </div>
+
+        <div class="ft-lab">
+          <div class="ft-controls" id="ft-controls"><!-- sliders injected by app.js --></div>
+          <div class="ft-verdict" id="ft-verdict"></div>
+        </div>
+
+        <div class="ft-actions">
+          <button id="ft-reset" class="ft-btn">↺ Reset to our universe</button>
+          <button id="ft-random" class="ft-btn ft-btn-alt">🎲 Randomize the constants</button>
+          <button id="ft-living" class="ft-btn ft-btn-live">🌱 Find another living universe</button>
+        </div>
+
+        <div class="ft-why">
+          <h3>"So the universe was fine-tuned for us." Not so fast.</h3>
+          <div class="ft-why-grid" id="ft-why-grid"></div>
         </div>
       </div>
     </div>

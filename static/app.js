@@ -263,6 +263,7 @@ function switchTab(tab) {
   if (tab === 'events')        initEvents();
   if (tab === 'debunked')      initDebunked();
   if (tab === 'scale')         initScale();
+  if (tab === 'finetune')      initFineTune();
   if (tab === 'media')         initMedia();
   if (tab === 'articles')      initArticles();
   if (tab === 'fallacies')     initFallacies();
@@ -1439,6 +1440,296 @@ function renderScaleLevel() {
     const diff = scaleIdx - humanIdx;
     if (diff === 0) expEl.innerHTML = '<strong>Human scale</strong>';
     else expEl.innerHTML = `<strong>${Math.abs(diff)} scale levels</strong> ${diff < 0 ? 'smaller' : 'larger'} than a human`;
+  }
+}
+
+// ── Fine-Tuning Lab ──────────────────────────────────────────────────────────
+// Each slider value v ∈ [-100, 100]; the physical constant multiplier m = 10^(v/25).
+//   v = 0    → ×1      (our universe)
+//   v = ±25  → ×10 / ×0.1
+//   v = ±100 → ×10⁴ / ×10⁻⁴
+// The life-permitting window (low/high) is given in the same v units. These windows
+// are deliberately illustrative — the real ones are far tighter — but the direction
+// and consequence of each nudge reflects the actual physics.
+const FT_CONSTANTS = [
+  {
+    id: 'gravity', name: 'Gravity', symbol: 'G', icon: '🪐', color: '#a855f7',
+    low: -45, high: 22,
+    blurb: 'Pulls matter together into stars and galaxies.',
+    ok: 'Gas clouds collapse gently. Stars ignite and burn steadily for billions of years — long enough for life to evolve.',
+    tooLow: 'Too weak: gravity never overcomes gas pressure, so no cloud ever collapses and no star ignites. A cold, black, lifeless fog forever.',
+    tooHigh: 'Too strong: stars are crushed and burn out in a few million years — a cosmic blink, far too fast for evolution. Push further and the whole universe recollapses in a Big Crunch.'
+  },
+  {
+    id: 'strong', name: 'Strong Nuclear Force', symbol: 'gₛ', icon: '⚛️', color: '#00d4ff',
+    low: -3, high: 3,
+    blurb: 'Binds quarks into protons and protons into nuclei.',
+    ok: 'Protons and neutrons hold together just tightly enough to build the whole periodic table inside stars — including carbon.',
+    tooLow: 'Too weak: every atom heavier than hydrogen falls apart. No carbon, no oxygen, no chemistry — just a universe of lone hydrogen.',
+    tooHigh: 'Too strong: hydrogen fuses so eagerly that it all burns to helium in the early universe. No hydrogen means no water and no long-lived stars.'
+  },
+  {
+    id: 'lambda', name: 'Cosmological Constant', symbol: 'Λ', icon: '🌌', color: '#f97316',
+    low: -2, high: 2,
+    blurb: 'The energy of empty space — dark energy pushing the cosmos apart.',
+    ok: 'Expansion is gentle enough for gravity to gather matter into galaxies, yet brisk enough to keep going. This is the famously, delicately tiny value.',
+    tooLow: 'Too small: gravity wins and the universe recollapses before a single galaxy has time to form.',
+    tooHigh: 'Too large: space flies apart so fast that matter can never clump. No galaxies, no stars — a thinning void. (The real value is fine to ~1 part in 10¹²⁰.)'
+  },
+  {
+    id: 'em', name: 'Electromagnetism', symbol: 'α', icon: '⚡', color: '#fbbf24',
+    low: -9, high: 9,
+    blurb: 'Binds electrons to nuclei — the force behind all chemistry.',
+    ok: 'Electrons are held firmly enough to form stable atoms, loosely enough for chemistry to happen. Molecules — and biology — become possible.',
+    tooLow: "Too weak: atoms can't hold their electrons. No stable molecules, no chemical bonds, no biochemistry.",
+    tooHigh: 'Too strong: electrons are locked so tightly that atoms refuse to share them. No chemical reactions — a sterile, inert universe.'
+  },
+  {
+    id: 'massratio', name: 'Electron / Proton Mass', symbol: 'mₑ/mₚ', icon: '🔬', color: '#22c55e',
+    low: -12, high: 12,
+    blurb: 'How much lighter the electron is than the proton (~1/1836).',
+    ok: 'Light, nimble electrons form orderly shells around heavy, steady nuclei — the basis of stable chemistry and complex molecules.',
+    tooLow: 'Electron far too light: its shells become so diffuse that molecular bonds and ordered chemistry break down.',
+    tooHigh: 'Electron too heavy: it collapses toward the nucleus, distorting or destroying the atomic structure life depends on.'
+  },
+  {
+    id: 'weak', name: 'Weak Nuclear Force', symbol: 'g_w', icon: '☄️', color: '#ef4444',
+    low: -16, high: 16,
+    blurb: 'Drives radioactive decay and the fusion that powers stars.',
+    ok: "Just right to let supernovae explode and scatter the heavy elements — the carbon, oxygen and iron you're made of — across space.",
+    tooLow: 'Too weak: supernovae fizzle instead of exploding. Elements forged in stars stay locked inside, never seeding planets or people.',
+    tooHigh: 'Too strong: the balance of hydrogen and helium in the early universe is wrecked, starving later stars of fuel.'
+  },
+];
+
+const FT_WHY = [
+  { icon: '💧', title: 'The puddle problem',
+    body: 'Douglas Adams imagined a puddle marveling that its hole fits it perfectly — "it must have been made for me!" It has it backwards. Life adapted to the universe\'s constants, not the reverse. We could only ever find ourselves in a universe that permits us — the weak anthropic principle, which dissolves the mystery.' },
+  { icon: '🌌', title: 'Maybe there are countless universes',
+    body: 'Inflationary cosmology and string theory both hint at vast numbers of universes with different constants. If so, life-friendly ones are rare but inevitable — and of course we find ourselves in one. No fine-tuner needed; just a big enough lottery and a selection effect.' },
+  { icon: '🔒', title: "We don't know the dials can turn",
+    body: '"Fine-tuning" assumes the constants could have been otherwise. Nobody knows that. A deeper theory may fix their values necessarily — the way π can\'t be "tuned." A single number with no known alternatives is not evidence of a choice.' },
+  { icon: '🎛️', title: 'Change several dials at once',
+    body: "Move a single dial and the universe usually dies — but that scary statistic is rigged: it freezes every other constant. Vary them together (try “Find another living universe” above) and combination after combination still yields stars and chemistry. Physicist Victor Stenger's simulations found exactly this. Life-permitting universes are far less rare than the one-at-a-time story pretends." },
+  { icon: '🤔', title: '"A designer did it" explains nothing',
+    body: 'Positing a designer just swaps one unexplained thing for a vastly more complex one — and predicts no specific values, no mechanism, nothing testable. It re-labels the mystery instead of solving it.' },
+  { icon: '🕳️', title: 'A terrible design for life',
+    body: "If a universe were built for life, it's astonishingly bad at it: well over 99.9999% is lethal vacuum, radiation, and crushing gravity. Life clings to one thin film on one rock. That looks far more like physics indifferent to us than a cosmos made for us." },
+];
+
+let ftValues = null;
+
+// Absolute physical caps per constant, in slider units (v = 25·log₁₀ of the multiplier).
+// Even with perfect compensation elsewhere, a constant beyond these makes a working
+// universe impossible (stars burn out, atoms collapse, expansion runs away…).
+const FT_LIMITS = {
+  gravity:   [-45, 30],
+  strong:    [-16, 16],
+  lambda:    [-60, 35],
+  em:        [-20, 20],
+  massratio: [-30, 30],
+  weak:      [-40, 40],
+};
+
+// The universe "works" only if every requirement holds. Each depends on SEVERAL
+// constants at once (values in orders of magnitude, L = v/25), so any one constant's
+// life-permitting window is NOT fixed — move a partner constant and the window shifts.
+// This is the honest core of the Stenger point: vary the constants *together* and many
+// different combinations still yield stars, chemistry and life. Illustrative model of
+// how the constraints trade off — not a literal cosmology simulation.
+const FT_REQS = [
+  { name: 'stars ignite and burn stably',        test: L => Math.abs(L.gravity - L.em) <= 0.6 },
+  { name: 'stable nuclei — carbon exists',       test: L => Math.abs(L.strong - 0.3 * L.em) <= 0.14 },
+  { name: 'galaxies form despite the expansion', test: L => Math.abs(L.lambda - 0.5 * L.gravity) <= 0.10 },
+  { name: 'chemistry works',                     test: L => Math.abs(L.em + 0.6 * L.massratio) <= 0.5 },
+  { name: 'supernovae seed heavy elements',      test: L => Math.abs(L.weak - 0.2 * L.strong) <= 0.7 },
+];
+
+function initFineTune() {
+  const panel = document.getElementById('finetune-panel');
+  if (panel.dataset.init) return;
+  panel.dataset.init = '1';
+
+  ftValues = {};
+  FT_CONSTANTS.forEach(c => { ftValues[c.id] = 0; });
+
+  const controls = document.getElementById('ft-controls');
+  controls.innerHTML = FT_CONSTANTS.map(ftSliderHTML).join('');
+  controls.querySelectorAll('.ft-slider').forEach(sl => {
+    sl.addEventListener('input', e => {
+      ftValues[e.target.dataset.id] = parseInt(e.target.value);
+      renderFtAll();          // windows are interdependent — re-render every dial
+    });
+  });
+
+  document.getElementById('ft-reset').addEventListener('click', () => ftSetAll(() => 0));
+  document.getElementById('ft-random').addEventListener('click',
+    () => ftSetAll(() => Math.round((Math.random() * 2 - 1) * 100)));
+  document.getElementById('ft-living')?.addEventListener('click', ftFindLiving);
+
+  document.getElementById('ft-why-grid').innerHTML = FT_WHY.map(w => `
+    <div class="ft-why-card">
+      <div class="ft-why-icon">${w.icon}</div>
+      <h4>${w.title}</h4>
+      <p>${w.body}</p>
+    </div>`).join('');
+
+  renderFtAll();
+}
+
+function ftSliderHTML(c) {
+  return `
+    <div class="ft-const" data-id="${c.id}" style="--ft-color:${c.color}">
+      <div class="ft-const-head">
+        <span class="ft-const-icon">${c.icon}</span>
+        <div class="ft-const-title">
+          <span class="ft-const-name">${c.name} <em>${c.symbol}</em></span>
+          <span class="ft-const-blurb">${c.blurb}</span>
+        </div>
+        <span class="ft-const-val" id="ft-val-${c.id}">×1.0</span>
+      </div>
+      <div class="ft-track">
+        <div class="ft-window" id="ft-window-${c.id}"></div>
+        <input type="range" class="ft-slider" data-id="${c.id}" min="-100" max="100" step="1" value="0">
+      </div>
+      <div class="ft-status" id="ft-status-${c.id}"></div>
+    </div>`;
+}
+
+function ftMultiplier(v) { return Math.pow(10, v / 25); }
+
+function ftFormatMult(v) {
+  if (Math.abs(v) < 0.5) return '×1.0';
+  const m = ftMultiplier(v);
+  if (m >= 100)   return '×' + Math.round(m).toLocaleString();
+  if (m >= 10)    return '×' + m.toFixed(0);
+  if (m >= 1)     return '×' + m.toFixed(2);
+  if (m >= 0.01)  return '×' + m.toFixed(3).replace(/0+$/, '');
+  return '×' + m.toExponential(1);
+}
+
+// L map (orders of magnitude), optionally overriding one constant's value.
+function ftLMap(overrideId, overrideV) {
+  const L = {};
+  FT_CONSTANTS.forEach(c => {
+    L[c.id] = (c.id === overrideId ? overrideV : ftValues[c.id]) / 25;
+  });
+  return L;
+}
+function ftLFrom(v) { const L = {}; FT_CONSTANTS.forEach(c => { L[c.id] = v[c.id] / 25; }); return L; }
+function ftReqsPass(L) { return FT_REQS.every(r => r.test(L)); }
+function ftInCap(id, v) { const [lo, hi] = FT_LIMITS[id]; return v >= lo && v <= hi; }
+
+// Contiguous life-permitting range for one constant, holding the others fixed.
+function ftWindow(id) {
+  let min = null, max = null;
+  for (let v = -100; v <= 100; v++) {
+    if (!ftInCap(id, v)) continue;
+    if (ftReqsPass(ftLMap(id, v))) { if (min === null) min = v; max = v; }
+  }
+  return { min, max };
+}
+
+function renderFtConstant(id) {
+  const c = FT_CONSTANTS.find(x => x.id === id);
+  const v = ftValues[id];
+  const win = ftWindow(id);
+  const inWin = win.min !== null && v >= win.min && v <= win.max;
+
+  const row = document.querySelector(`.ft-const[data-id="${id}"]`);
+  const valEl = document.getElementById('ft-val-' + id);
+  const winEl = document.getElementById('ft-window-' + id);
+  const statusEl = document.getElementById('ft-status-' + id);
+
+  if (valEl) valEl.textContent = ftFormatMult(v);
+  if (row) row.classList.toggle('broken', !inWin);
+
+  if (winEl) {
+    if (win.min === null) { winEl.style.width = '0'; }
+    else {
+      winEl.style.left  = ((win.min + 100) / 2) + '%';
+      winEl.style.width = ((win.max - win.min) / 2) + '%';
+    }
+  }
+
+  if (statusEl) {
+    let msg;
+    if (inWin) msg = c.ok;
+    else if (win.min === null) msg = 'No value for this constant can rescue the universe until you bring its partner constants back into balance.';
+    else msg = v < win.min ? c.tooLow : c.tooHigh;
+    statusEl.textContent = msg;
+    statusEl.className = 'ft-status ' + (inWin ? 'ok' : 'broken');
+  }
+}
+
+function renderFtAll() {
+  FT_CONSTANTS.forEach(c => renderFtConstant(c.id));
+  renderFtVerdict();
+}
+
+function ftSetAll(fn) {
+  FT_CONSTANTS.forEach(c => {
+    ftValues[c.id] = fn(c);
+    const sl = document.querySelector(`.ft-slider[data-id="${c.id}"]`);
+    if (sl) sl.value = ftValues[c.id];
+  });
+  renderFtAll();
+}
+
+// Build a genuinely different set of constants that still permits life, by choosing
+// free parameters and letting the partner constants follow the constraints.
+function ftFindLiving() {
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  for (let t = 0; t < 400; t++) {
+    const e = rnd(-0.5, 0.5);                 // electromagnetism, chosen freely
+    const L = {
+      em:        e,
+      gravity:   e + rnd(-0.4, 0.4),
+      strong:    0.3 * e + rnd(-0.10, 0.10),
+      massratio: -e / 0.6 + rnd(-0.6, 0.6),
+    };
+    L.lambda = 0.5 * L.gravity + rnd(-0.07, 0.07);
+    L.weak   = 0.2 * L.strong + rnd(-0.5, 0.5);
+
+    const v = {};
+    let capOk = true;
+    FT_CONSTANTS.forEach(c => {
+      v[c.id] = Math.round(L[c.id] * 25);
+      if (!ftInCap(c.id, v[c.id])) capOk = false;
+    });
+    if (!capOk || !ftReqsPass(ftLFrom(v))) continue;
+    const dist = FT_CONSTANTS.reduce((s, c) => s + Math.abs(v[c.id]), 0);
+    if (dist < 18) continue;                  // must be clearly different from our universe
+    ftSetAll(c => v[c.id]);
+    return;
+  }
+  ftSetAll(() => 0);                          // fallback (should not happen)
+}
+
+function renderFtVerdict() {
+  const el = document.getElementById('ft-verdict');
+  if (!el) return;
+  const L = ftLMap();
+  const capOk  = FT_CONSTANTS.every(c => ftInCap(c.id, ftValues[c.id]));
+  const failed = FT_REQS.filter(r => !r.test(L)).map(r => r.name);
+  const alive  = capOk && failed.length === 0;
+
+  if (alive) {
+    const isOurs = FT_CONSTANTS.every(c => ftValues[c.id] === 0);
+    el.className = 'ft-verdict alive';
+    el.innerHTML = `
+      <div class="ft-verdict-icon">🌍</div>
+      <div class="ft-verdict-title">A universe that works</div>
+      <p>${isOurs
+        ? 'Stars ignite, atoms bond into molecules, heavy elements are forged and scattered — and after billions of years, life. This is roughly our universe.'
+        : 'These constants are <strong>different from ours</strong>, yet the requirements still line up: stars, chemistry, heavy elements, life. A living universe with another set of numbers — no fine-tuner required.'}</p>`;
+  } else {
+    const reasons = failed.length ? failed.join('; ') : 'a constant is pushed past any workable value';
+    el.className = 'ft-verdict dead';
+    el.innerHTML = `
+      <div class="ft-verdict-icon">💀</div>
+      <div class="ft-verdict-title">A dead universe</div>
+      <p>This universe can't: <strong>${reasons}</strong>. Nothing here can support life — but the windows aren't fixed: nudge the <em>partner</em> constants (or hit "Find another living universe") to bring them back into line.</p>`;
   }
 }
 
