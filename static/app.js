@@ -2884,6 +2884,12 @@ function initSky() {
   const panel = document.getElementById('sky-panel');
   if (panel.dataset.init) return;
   panel.dataset.init = '1';
+  document.getElementById('sky-grid').addEventListener('click', e => {
+    const b = e.target.closest('.sky-track-btn');
+    if (!b) return;
+    const o = sky.data.objects.find(x => x.oid === b.dataset.oid);
+    if (o) { skyTrack(o); document.querySelector('.sky-window').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  });
   document.getElementById('sky-filters').addEventListener('click', e => {
     const b = e.target.closest('.exo-chip');
     if (!b) return;
@@ -2908,6 +2914,7 @@ async function loadSky() {
   renderSkyStatus();
   renderSkyFilters();
   renderSkyGrid();
+  initSkyWindow();
 }
 
 function renderSkyStatus() {
@@ -2965,7 +2972,7 @@ function skyCardHTML(o) {
     : t.match ? `<span class="sky-chk info">TNS: ${escHtml(t.name)}${t.type ? ' · ' + escHtml(t.type) : ' · unclassified'}${t.redshift ? ' · z=' + escHtml(t.redshift) : ''}</span>`
     : '<span class="sky-chk good">TNS: not yet reported</span>';
   return `
-    <article class="sky-card">
+    <article class="sky-card" data-oid="${escHtml(o.oid)}">
       <div class="sky-stamps">${stamp('science', 'New image')}${stamp('template', 'Reference')}${stamp('difference', 'Difference')}</div>
       <div class="sky-body">
         <div class="sky-top">
@@ -2992,6 +2999,7 @@ function skyCardHTML(o) {
           <p>${escHtml(o.hunt_why)}</p><ul>${o.score_why.map(w => `<li>${escHtml(w)}</li>`).join('')}</ul>
           <p class="sky-coord">RA ${o.ra.toFixed(5)}° · Dec ${o.dec.toFixed(5)}° · classifier ${escHtml(o.classifier)}</p></details>
         <div class="sky-links">
+          <button class="sky-track-btn" data-oid="${escHtml(o.oid)}">🎯 Track in sky</button>
           <a class="exo-link" href="${o.alerce_url}" target="_blank" rel="noopener">ALeRCE explorer ↗</a>
           <a class="exo-link" href="${o.tns_search_url}" target="_blank" rel="noopener">TNS ↗</a>
         </div>
@@ -3004,4 +3012,88 @@ function renderSkyGrid() {
   document.getElementById('sky-grid').innerHTML = list.length
     ? list.map(skyCardHTML).join('')
     : '<div class="exo-empty">Nothing in this category tonight.</div>';
+}
+
+// ── Sky window: Aladin Lite (CDS) with live targets ─────────────────────────
+const SKY_COLORS = { young_sn: '#4ade80', tde: '#f472b6', slsn: '#a78bfa', nova: '#fbbf24', microlens: '#38bdf8' };
+let skyMap = { aladin: null, tourTimer: null, touring: true, idx: 0 };
+
+async function loadAladin() {
+  if (window.A) return;
+  // Aladin Lite v3.8 ships as an ES module (default export = the A namespace)
+  const mod = await import('https://cdn.jsdelivr.net/npm/aladin-lite@3.8.2/dist/aladin.js');
+  window.A = mod.default;
+}
+
+async function initSkyWindow() {
+  try {
+    await loadAladin();
+    await A.init;
+  } catch {
+    document.getElementById('sky-hud-target').textContent = 'Sky window unavailable (could not load Aladin Lite)';
+    return;
+  }
+  const al = A.aladin('#sky-aladin', {
+    survey: 'P/DSS2/color', projection: 'AIT', cooFrame: 'equatorial', fov: 220, target: '0 +20',
+    showReticle: true, showZoomControl: true, showFullscreenControl: true, showLayersControl: true,
+    showGotoControl: false, showProjectionControl: false, showCooGridControl: true, showFrame: true,
+  });
+  skyMap.aladin = al;
+  // one catalogue layer per hunt type, coloured like the legend
+  const layers = {};
+  sky.data.hunts.forEach(h => {
+    layers[h.key] = A.catalog({ name: h.label, color: SKY_COLORS[h.key] || '#fff', sourceSize: 16, shape: 'circle' });
+    al.addCatalog(layers[h.key]);
+  });
+  sky.data.objects.forEach(o => {
+    const desc = `${o.cls} · ${(o.prob * 100).toFixed(0)}% · ${o.age_days.toFixed(1)} d old` +
+      (o.peak_mag ? ` · peak ${o.peak_mag} mag` : '') + `<br><a href="${o.alerce_url}" target="_blank" rel="noopener">ALeRCE ↗</a>`;
+    layers[o.hunt]?.addSources([A.marker(o.ra, o.dec, { popupTitle: o.oid, popupDesc: desc })]);
+  });
+  document.getElementById('sky-tour').addEventListener('click', () => {
+    const on = !skyMap.touring; skyMap.userPaused = !on; setSkyTour(on);
+  });
+  document.getElementById('sky-allsky').addEventListener('click', () => {
+    setSkyTour(false); al.gotoRaDec(0, 20); al.setFoV(220);
+    setHud('Whole sky', `${sky.data.objects.length} live targets marked · drag to explore, scroll to zoom`);
+  });
+  document.getElementById('sky-aladin').addEventListener('pointerdown', () => { skyMap.userPaused = true; setSkyTour(false); });
+  setHud('Whole sky', `${sky.data.objects.length} live targets from tonight's ZTF alerts`);
+  setTimeout(() => { if (!skyMap.userPaused) setSkyTour(true); }, 3000);
+}
+
+function setHud(target, detail) {
+  document.getElementById('sky-hud-target').textContent = target;
+  document.getElementById('sky-hud-detail').innerHTML = detail;
+}
+
+function skyTrack(o, fromTour = false) {
+  if (!skyMap.aladin) return;
+  if (!fromTour) setSkyTour(false);
+  const al = skyMap.aladin;
+  if (typeof al.animateToRaDec === 'function') {
+    al.setFoV(6);                               // pull back, slew like a telescope, then zoom in
+    al.animateToRaDec(o.ra, o.dec, 2.5);
+    setTimeout(() => (al.zoomToFoV ? al.zoomToFoV(0.25, null, null) : al.setFoV(0.25)), 2700);
+  } else {
+    al.gotoRaDec(o.ra, o.dec); al.setFoV(0.25);
+  }
+  setHud(`${o.oid} · ${o.cls}`,
+    `${escHtml(o.hunt_label)} · ${(o.prob * 100).toFixed(0)}% · first seen ${o.age_days < 1 ? (o.age_days * 24).toFixed(0) + ' h' : o.age_days.toFixed(1) + ' d'} ago` +
+    (o.peak_mag ? ` · peak ${o.peak_mag} mag` : '') +
+    `<br><span class="sky-hud-coord">RA ${o.ra.toFixed(5)}° · Dec ${o.dec >= 0 ? '+' : ''}${o.dec.toFixed(5)}° · BK357 score ${o.score.toFixed(1)}</span>`);
+  document.querySelectorAll('.sky-card').forEach(c => c.classList.toggle('tracked', c.dataset.oid === o.oid));
+}
+
+function setSkyTour(on) {
+  skyMap.touring = on;
+  clearInterval(skyMap.tourTimer);
+  if (on) skyMap.userPaused = false;
+  const btn = document.getElementById('sky-tour');
+  if (btn) btn.textContent = on ? '⏸ Pause tour' : '▶ Resume tour';
+  if (!on) return;
+  const top = sky.data.objects.slice(0, 10);
+  const step = () => { skyTrack(top[skyMap.idx % top.length], true); skyMap.idx++; };
+  step();
+  skyMap.tourTimer = setInterval(step, 14000);   // time for the survey tiles to stream in
 }
