@@ -3020,9 +3020,15 @@ let skyMap = { aladin: null, tourTimer: null, touring: true, idx: 0 };
 
 async function loadAladin() {
   if (window.A) return;
-  // Aladin Lite v3.8 ships as an ES module (default export = the A namespace)
-  const mod = await import('https://cdn.jsdelivr.net/npm/aladin-lite@3.8.2/dist/aladin.js');
-  window.A = mod.default;
+  // Aladin Lite v3.8 ships as an ES module (default export = the A namespace).
+  // Two CDNs: a failed dynamic import is cached by the browser, so the retry must use a different URL.
+  const urls = ['https://cdn.jsdelivr.net/npm/aladin-lite@3.8.2/dist/aladin.js',
+                'https://unpkg.com/aladin-lite@3.8.2/dist/aladin.js'];
+  let lastErr;
+  for (const u of urls) {
+    try { window.A = (await import(u)).default; return; } catch (e) { lastErr = e; }
+  }
+  throw lastErr;
 }
 
 async function initSkyWindow() {
