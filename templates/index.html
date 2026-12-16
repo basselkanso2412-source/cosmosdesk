@@ -146,6 +146,8 @@
       <button id="nav-debunked"  class="nav-btn" data-tab="debunked">Debunked</button>
       <button id="nav-scale"     class="nav-btn" data-tab="scale">Universe Scale</button>
       <button id="nav-finetune"  class="nav-btn" data-tab="finetune">Fine-Tuning Lab</button>
+      <button id="nav-exo"       class="nav-btn nav-btn-exo" data-tab="exo">🤖 BK357 Robots</button>
+      <button id="nav-sky"       class="nav-btn nav-btn-exo" data-tab="sky">🛰️ Sky Scanner</button>
       <button id="nav-media"     class="nav-btn" data-tab="media">Media</button>
       <button id="nav-articles"  class="nav-btn" data-tab="articles">Articles</button>
       <button id="nav-fallacies" class="nav-btn" data-tab="fallacies">Fallacy Spotter</button>
@@ -588,6 +590,130 @@
       </div>
     </div>
 
+    <!-- ── BK357 ROBOTS — EXOPLANET HABITABILITY SEARCH ───────────────── -->
+    <div id="exo-panel" class="tab-panel">
+      <div class="exo-tab">
+        <div class="panel-header exo-header">
+          <div class="exo-eyebrow"><span class="exo-live-dot"></span> Live from the NASA Exoplanet Archive</div>
+          <h2>BK357 Robots: Searching for Habitable Worlds</h2>
+          <p>Six software robots read every confirmed exoplanet and every unconfirmed TESS planet candidate, then apply
+             peer-reviewed physics to ask one question: <em>could liquid water exist on a rocky surface here?</em>
+             No numbers are made up. Each value is measured by telescopes or computed with a cited formula, and every
+             uncertainty is shown.</p>
+        </div>
+
+        <!-- Robot crew -->
+        <div class="exo-crew" id="exo-crew"></div>
+
+        <!-- Mission log + funnel -->
+        <div class="exo-ops">
+          <div class="exo-log-wrap">
+            <div class="exo-log-head"><span>MISSION LOG</span><span id="exo-log-time"></span></div>
+            <div class="exo-log" id="exo-log" aria-live="polite"></div>
+          </div>
+          <div class="exo-funnel" id="exo-funnel"></div>
+        </div>
+
+        <!-- Results -->
+        <div class="exo-results" id="exo-results" hidden>
+          <div class="exo-toolbar">
+            <div class="exo-seg" role="tablist">
+              <button class="exo-seg-btn active" data-view="confirmed">Confirmed worlds</button>
+              <button class="exo-seg-btn" data-view="candidates">Unconfirmed TESS candidates</button>
+              <button class="exo-seg-btn" data-view="new">🆕 Newest finds</button>
+            </div>
+            <div class="exo-filters">
+              <input id="exo-search" class="exo-input" type="search" placeholder="Search planet or star…" />
+              <select id="exo-tier" class="exo-input">
+                <option value="AB">Tiers A + B</option>
+                <option value="A">Tier A only</option>
+                <option value="ABC">A + B + C (incl. sub-Neptunes)</option>
+              </select>
+              <select id="exo-sort" class="exo-input">
+                <option value="rank">Sort: robot ranking</option>
+                <option value="esi">Sort: Earth Similarity</option>
+                <option value="dist">Sort: nearest first</option>
+                <option value="tsm">Sort: JWST observability</option>
+              </select>
+            </div>
+          </div>
+          <div class="exo-legend">
+            <span><b class="exo-tier exo-tier-A">A</b> conservative habitable zone + probably rocky (&lt;1.6 R⊕)</span>
+            <span><b class="exo-tier exo-tier-B">B</b> optimistic zone + rocky, or conservative zone + radius-valley size</span>
+            <span><b class="exo-tier exo-tier-C">C</b> in the zone but probably gas-enveloped</span>
+          </div>
+          <div class="exo-view-note" id="exo-view-note"></div>
+          <div class="exo-grid" id="exo-grid"></div>
+          <button class="exo-more" id="exo-more" hidden>Show more</button>
+        </div>
+
+        <!-- Real telescope gallery -->
+        <section class="exo-section">
+          <h3 class="exo-h3">📷 Real telescope images and data, not artist impressions</h3>
+          <p class="exo-sub">Only a few dozen exoplanets have ever been photographed directly, and all of them are young,
+             hot giants far from their stars. Rocky habitable-zone planets are far too faint and too close to their
+             star to image today. They are studied through starlight filtered by their atmospheres. Every item below
+             is a real observation, checked against the official ESA/Webb and ESA/Hubble caption.</p>
+          <div class="exo-gal-filter">
+            <button class="exo-chip active" data-kind="all">All</button>
+            <button class="exo-chip" data-kind="Direct image">Direct images</button>
+            <button class="exo-chip" data-kind="Spectrum">Spectra</button>
+            <button class="exo-chip" data-kind="Light curve">Light curves</button>
+          </div>
+          <div class="exo-gallery" id="exo-gallery"></div>
+        </section>
+
+        <!-- Methods -->
+        <section class="exo-section exo-methods">
+          <h3 class="exo-h3">🔬 How the robots decide</h3>
+          <div class="exo-method-grid" id="exo-methods"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ── BK357 SKY SCANNER — live transient triage ──────────────────── -->
+    <div id="sky-panel" class="tab-panel">
+      <div class="exo-tab sky-tab">
+        <div class="panel-header exo-header">
+          <div class="exo-eyebrow"><span class="exo-live-dot"></span> Live transient sky</div>
+          <h2>BK357 Sky Scanner</h2>
+          <p>Every night the Zwicky Transient Facility photographs the northern sky with Palomar's 48-inch telescope
+             and flags whatever changed. The BK357 robots sift those alerts for the rare events: stars torn apart by
+             black holes, superluminous explosions, supernovae only hours or days old. They check each one against
+             the catalogue of known variable stars and the IAU's official transient registry.</p>
+        </div>
+
+        <div class="sky-status" id="sky-status"></div>
+
+        <div class="exo-gal-filter" id="sky-filters"></div>
+        <div class="sky-grid" id="sky-grid">
+          <div class="sky-loading" id="sky-loading">
+            <div class="sky-radar"></div>
+            <div>Robots are scanning the night's alerts… a fresh scan can take up to a minute.</div>
+          </div>
+        </div>
+
+        <section class="exo-section">
+          <h3 class="exo-h3">🧭 From a find to a real contribution</h3>
+          <div class="exo-method-grid">
+            <div class="exo-method"><h4>1 · Machine class ≠ discovery</h4><p>ALeRCE's classifiers give probabilities from
+              images and light curves. Only a <b>spectrum</b> confirms what an object is. Many "TDE" or "SLSN" flags turn
+              out to be ordinary supernovae or active galactic nuclei.</p><div class="exo-cite">Förster et al. 2021; Sánchez-Sáez et al. 2021</div></div>
+            <div class="exo-method"><h4>2 · Check the registries</h4><p>A source on a known variable star (VSX) is not new.
+              An object already on the Transient Name Server has a name and discoverer; reporting it again adds nothing.</p>
+              <div class="exo-cite">AAVSO VSX · IAU TNS</div></div>
+            <div class="exo-method"><h4>3 · Follow it yourself</h4><p>Objects brighter than about magnitude 16–17 can be
+              measured by amateur telescopes. Light curves submitted to AAVSO, or spectra of unclassified bright
+              transients, are real contributions to the record.</p><div class="exo-cite">AAVSO · TNS classification reports</div></div>
+            <div class="exo-method"><h4>4 · What would be a breakthrough</h4><p>An unusually nearby TDE, a kilonova
+              matching a gravitational-wave alert, or a supernova caught within hours of explosion, confirmed
+              spectroscopically and reported through TNS. The scanner's job is to make sure you don't miss one.</p>
+              <div class="exo-cite">How discoveries are actually made</div></div>
+          </div>
+        </section>
+      </div>
+    </div>
+
     <!-- ── MEDIA ─────────────────────────────────────────────────────────── -->
     <div id="media-panel" class="tab-panel">
       <div class="media-tab">
@@ -741,6 +867,14 @@
   <div class="modal quiz-modal">
     <button id="quiz-close" class="modal-close" aria-label="Close">✕</button>
     <div id="quiz-inner"></div>
+  </div>
+</div>
+
+<!-- BK357 robot report -->
+<div id="exo-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Robot report">
+  <div class="modal exo-modal">
+    <button id="exo-close" class="modal-close" aria-label="Close">✕</button>
+    <div id="exo-modal-inner"></div>
   </div>
 </div>
 

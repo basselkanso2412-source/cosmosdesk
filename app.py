@@ -10,6 +10,8 @@ from extras_data import GLOSSARY, BOOKS, ON_THIS_DAY, SPACE_EVENTS, MEDIA_PICKS
 from debunked_data import DEBUNKED
 from arguments_data import FALLACIES, SCRIPTURE_VS_SCIENCE, DESIGNED_VS_ACTUAL, PHILOSOPHY_TREE
 from articles_data import ARTICLES
+from exoplanet_scan import get_scan, GALLERY as EXO_GALLERY
+from sky_scan import get_sky_scan
 
 app = Flask(__name__)
 
@@ -144,6 +146,39 @@ def article(article_id):
     if not a:
         return jsonify({'error': 'Article not found'}), 404
     return jsonify(a)
+
+
+@app.route('/api/exo/scan')
+def exo_scan():
+    """BK357 robots: live habitability triage of the NASA Exoplanet Archive."""
+    try:
+        data = get_scan()
+    except Exception as e:
+        return jsonify({'error': 'NASA Exoplanet Archive unreachable: ' + type(e).__name__}), 502
+    resp = jsonify(data)
+    # Let Vercel's CDN hold it — the archive updates weekly
+    resp.headers['Cache-Control'] = 'public, max-age=600, s-maxage=21600, stale-while-revalidate=86400'
+    return resp
+
+
+@app.route('/api/sky/scan')
+def sky_scan_route():
+    """BK357 Sky Scanner: live ZTF transients (ALeRCE), vetted against VSX, cross-checked with TNS."""
+    try:
+        data = get_sky_scan()
+    except Exception as e:
+        return jsonify({'error': 'Sky scan failed: ' + type(e).__name__}), 502
+    resp = jsonify(data)
+    # CDN serves the cached scan instantly and refreshes it in the background
+    resp.headers['Cache-Control'] = 'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400'
+    return resp
+
+
+@app.route('/api/exo/gallery')
+def exo_gallery():
+    resp = jsonify(EXO_GALLERY)
+    resp.headers['Cache-Control'] = 'public, max-age=3600, s-maxage=86400'
+    return resp
 
 
 @app.route('/api/quiz')

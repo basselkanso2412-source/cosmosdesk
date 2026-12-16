@@ -264,6 +264,8 @@ function switchTab(tab) {
   if (tab === 'debunked')      initDebunked();
   if (tab === 'scale')         initScale();
   if (tab === 'finetune')      initFineTune();
+  if (tab === 'exo')           initExo();
+  if (tab === 'sky')           initSky();
   if (tab === 'media')         initMedia();
   if (tab === 'articles')      initArticles();
   if (tab === 'fallacies')     initFallacies();
@@ -2441,3 +2443,565 @@ document.addEventListener('DOMContentLoaded', () => {
   // Boot into home
   switchTab('home');
 });
+
+// ══════════════════════════════════════════════════════════════════════════
+// BK357 ROBOTS — live exoplanet habitability search
+// Data: /api/exo/scan (NASA Exoplanet Archive, analysed server-side by
+// exoplanet_scan.py). Sky photos: real Digitized Sky Survey (DSS2) plates
+// served by CDS hips2fits at each host star's coordinates.
+// ══════════════════════════════════════════════════════════════════════════
+const EXO_ROBOTS = [
+  { id: 'BK-01', name: 'ARCHIVIST', icon: '🗄️', job: 'Pulls every confirmed exoplanet from the NASA Exoplanet Archive' },
+  { id: 'BK-02', name: 'SENTINEL',  icon: '🛰️', job: 'Pulls unconfirmed TESS transit candidates (TOIs)' },
+  { id: 'BK-03', name: 'THERMO',    icon: '🌡️', job: 'Computes each star\'s habitable zone (Kopparapu et al. 2014)' },
+  { id: 'BK-04', name: 'GEOLOGIST', icon: '🪨', job: 'Classifies rock vs gas from planet radius (Rogers 2015; Fulton 2017)' },
+  { id: 'BK-05', name: 'SPECTRO',   icon: '🌈', job: 'Ranks targets JWST could probe for air (Kempton et al. 2018)' },
+  { id: 'BK-06', name: 'OPTIC',     icon: '🔭', job: 'Fetches real sky-survey photographs of every host star' },
+];
+
+const EXO_ZONE = {
+  conservative: { label: 'Conservative HZ', cls: 'z-cons' },
+  optimistic:   { label: 'Optimistic HZ',   cls: 'z-opt' },
+  hot:  { label: 'Too hot',  cls: 'z-hot' },
+  cold: { label: 'Too cold', cls: 'z-cold' },
+};
+const EXO_SIZE = {
+  rocky: 'Probably rocky', transitional: 'Radius valley', 'sub-neptune': 'Sub-Neptune',
+  neptune: 'Neptune-like', giant: 'Gas giant', unknown: 'Size unknown',
+};
+const EXO_PAGE = 24;
+let exo = { data: null, gallery: [], view: 'confirmed', shown: EXO_PAGE, galKind: 'all' };
+
+function exoSky(p, px, fovDeg) {
+  if (p.ra == null || p.dec == null) return '';
+  return 'https://alasky.cds.unistra.fr/hips-image-services/hips2fits?hips=CDS%2FP%2FDSS2%2Fcolor'
+    + `&width=${px}&height=${px}&fov=${fovDeg}&projection=TAN&coordsys=icrs`
+    + `&ra=${p.ra}&dec=${p.dec}&format=jpg`;
+}
+function exoNum(x, d = 2) {
+  if (x == null || !isFinite(x)) return '—';
+  return Number(x).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: 0 });
+}
+function exoC(k) { return k == null ? '—' : `${Math.round(k)} K (${Math.round(k - 273.15)} °C)`; }
+function exoSleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function initExo() {
+  const panel = document.getElementById('exo-panel');
+  if (panel.dataset.init) return;
+  panel.dataset.init = '1';
+
+  document.getElementById('exo-crew').innerHTML = EXO_ROBOTS.map(r => `
+    <div class="exo-bot" id="bot-${r.id}">
+      <div class="exo-bot-top">
+        <span class="exo-bot-icon">${r.icon}</span>
+        <span class="exo-bot-light" title="status"></span>
+      </div>
+      <div class="exo-bot-id">${r.id} · ${r.name}</div>
+      <div class="exo-bot-job">${r.job}</div>
+      <div class="exo-bot-status">standby</div>
+    </div>`).join('');
+
+  document.getElementById('exo-methods').innerHTML = exoMethodsHTML();
+  bindExoControls();
+  runExoMission();
+  loadExoGallery();
+}
+
+function exoBot(id, state, text) {
+  const el = document.getElementById('bot-' + id);
+  if (!el) return;
+  el.dataset.state = state;
+  el.querySelector('.exo-bot-status').textContent = text;
+}
+
+function exoLog(html, cls = '') {
+  const log = document.getElementById('exo-log');
+  const t = new Date().toISOString().slice(11, 19);
+  const line = document.createElement('div');
+  line.className = 'exo-log-line ' + cls;
+  line.innerHTML = `<span class="exo-log-t">${t}</span> ${html}`;
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
+}
+
+async function runExoMission() {
+  exoLog('<b>BK357</b> mission start: search for potentially habitable worlds beyond the Solar System.');
+  exoBot('BK-01', 'run', 'querying…'); exoBot('BK-02', 'run', 'querying…');
+  exoLog('<b>BK-01</b> → NASA Exoplanet Archive TAP · table <code>pscomppars</code>');
+  exoLog('<b>BK-02</b> → NASA Exoplanet Archive TAP · table <code>toi</code> (dispositions PC, APC)');
+
+  let d;
+  try {
+    const res = await fetch('/api/exo/scan');
+    d = await res.json();
+    if (!res.ok) throw new Error(d.error || res.status);
+  } catch (err) {
+    exoBot('BK-01', 'err', 'offline'); exoBot('BK-02', 'err', 'offline');
+    exoLog(`<b>ERROR</b> archive unreachable (${escHtml(String(err.message || err))}). Try again in a minute.`, 'err');
+    return;
+  }
+  exo.data = d;
+  const c = d.stats.confirmed, k = d.stats.candidates;
+  document.getElementById('exo-log-time').textContent = 'data: ' + d.generated_utc;
+
+  const steps = [
+    () => { exoBot('BK-01', 'ok', `${exoNum(c.scanned)} planets`);
+            exoLog(`<b>BK-01</b> received <b>${exoNum(c.scanned)}</b> confirmed exoplanets; ${exoNum(c.usable)} have enough star + orbit data to analyse.`); },
+    () => { exoBot('BK-02', 'ok', `${exoNum(k.scanned)} signals`);
+            exoLog(`<b>BK-02</b> received <b>${exoNum(k.scanned)}</b> unconfirmed TESS candidates; ${exoNum(k.usable)} analysable.`); },
+    () => { exoBot('BK-03', 'run', 'computing…');
+            exoLog('<b>BK-03</b> computing habitable-zone flux limits for every host star: S<sub>eff</sub>(T<sub>eff</sub>) polynomials, 1 M⊕ case.'); },
+    () => { exoBot('BK-03', 'ok', `${c.hz_optimistic + k.hz_optimistic} in zone`);
+            exoLog(`<b>BK-03</b> <b>${c.hz_optimistic}</b> confirmed planets and <b>${k.hz_optimistic}</b> candidates receive habitable-zone starlight (${c.hz_conservative} + ${k.hz_conservative} in the stricter conservative zone).`); },
+    () => { exoBot('BK-04', 'run', 'classifying…');
+            exoLog('<b>BK-04</b> applying size cuts: &lt;1.6 R⊕ likely rocky · 1.6–2.0 radius valley · &gt;2 gas-enveloped.'); },
+    () => { exoBot('BK-04', 'ok', `${c.hz_small + k.hz_small} small`);
+            exoLog(`<b>BK-04</b> of those, <b>${c.hz_small + k.hz_small}</b> are small enough to plausibly be rocky. Tier A (best case): <b class="ok">${c.tier_a}</b> confirmed, <b class="ok">${k.tier_a}</b> candidate.`); },
+    () => { exoBot('BK-05', 'ok', 'TSM ranked');
+            exoLog('<b>BK-05</b> transmission-spectroscopy metric computed for transiting worlds (needs radius, mass, star size, J magnitude).'); },
+    () => { exoBot('BK-06', 'ok', 'DSS2 linked');
+            exoLog('<b>BK-06</b> linking real Digitized Sky Survey photographs at each host star\'s coordinates.');
+            exoLog('<b>BK357</b> scan complete. Reminder: <i>habitable ≠ inhabited</i>. No biosignature has been confirmed on any exoplanet.', 'ok'); },
+  ];
+  for (const s of steps) { s(); await exoSleep(420); }
+
+  renderExoFunnel();
+  document.getElementById('exo-results').hidden = false;
+  renderExoGrid();
+}
+
+function renderExoFunnel() {
+  const c = exo.data.stats.confirmed, k = exo.data.stats.candidates;
+  const rows = [
+    ['Scanned', c.scanned, k.scanned],
+    ['Enough data', c.usable, k.usable],
+    ['Habitable zone (optimistic)', c.hz_optimistic, k.hz_optimistic],
+    ['Habitable zone (conservative)', c.hz_conservative, k.hz_conservative],
+    ['In zone and small (<2 R⊕)', c.hz_small, k.hz_small],
+    ['Tier A', c.tier_a, k.tier_a],
+  ];
+  const max = Math.max(c.scanned, k.scanned);
+  const w = n => Math.max(1.5, Math.sqrt(n / max) * 82);   // sqrt scale: small counts stay visible
+  document.getElementById('exo-funnel').innerHTML = `
+    <div class="exo-funnel-head"><span>Pipeline</span><span class="fc">Confirmed</span><span class="ft">TESS candidates</span></div>
+    ${rows.map(([lab, a, b]) => `
+      <div class="exo-frow">
+        <div class="exo-flab">${lab}</div>
+        <div class="exo-fbars">
+          <div class="exo-fbar fc" style="width:${w(a)}%"><span>${exoNum(a)}</span></div>
+          <div class="exo-fbar ft" style="width:${w(b)}%"><span>${exoNum(b)}</span></div>
+        </div>
+      </div>`).join('')}
+    <div class="exo-fnote">Bar widths use a square-root scale so the small final counts stay visible.</div>`;
+}
+
+function bindExoControls() {
+  document.querySelectorAll('.exo-seg-btn').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.exo-seg-btn').forEach(x => x.classList.toggle('active', x === b));
+    exo.view = b.dataset.view; exo.shown = EXO_PAGE; renderExoGrid();
+  }));
+  ['exo-search', 'exo-tier', 'exo-sort'].forEach(id =>
+    document.getElementById(id).addEventListener('input', () => { exo.shown = EXO_PAGE; renderExoGrid(); }));
+  document.getElementById('exo-more').addEventListener('click', () => { exo.shown += EXO_PAGE; renderExoGrid(); });
+
+  document.getElementById('exo-grid').addEventListener('click', e => {
+    const card = e.target.closest('.exo-card');
+    if (card) openExoReport(card.dataset.name);
+  });
+  document.getElementById('exo-grid').addEventListener('keydown', e => {
+    const card = e.target.closest('.exo-card');
+    if (card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openExoReport(card.dataset.name); }
+  });
+
+  const ov = document.getElementById('exo-overlay');
+  ov.addEventListener('click', e => { if (e.target === ov) closeExoReport(); });
+  document.getElementById('exo-close').addEventListener('click', closeExoReport);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && ov.classList.contains('open')) closeExoReport(); });
+
+  document.querySelectorAll('.exo-chip').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.exo-chip').forEach(x => x.classList.toggle('active', x === b));
+    exo.galKind = b.dataset.kind; renderExoGallery();
+  }));
+}
+
+function exoList() {
+  const d = exo.data;
+  let list;
+  if (exo.view === 'confirmed') list = d.confirmed;
+  else if (exo.view === 'candidates') list = d.candidates;
+  else list = [...d.new_candidates, ...d.new_confirmed];
+
+  const tiers = document.getElementById('exo-tier').value;
+  const q = document.getElementById('exo-search').value.trim().toLowerCase();
+  const sort = document.getElementById('exo-sort').value;
+  list = list.filter(p => tiers.includes(p.tier) &&
+    (!q || p.name.toLowerCase().includes(q) || (p.host || '').toLowerCase().includes(q)));
+
+  const by = {
+    esi:  (a, b) => (b.esi ?? -1) - (a.esi ?? -1),
+    dist: (a, b) => (a.dist_ly ?? 1e9) - (b.dist_ly ?? 1e9),
+    tsm:  (a, b) => (b.tsm ?? -1) - (a.tsm ?? -1),
+  }[sort];
+  return by ? [...list].sort(by) : list;
+}
+
+function renderExoGrid() {
+  if (!exo.data) return;
+  const d = exo.data, list = exoList();
+  const note = document.getElementById('exo-view-note');
+  if (exo.view === 'confirmed') {
+    note.innerHTML = `<b>${list.length}</b> confirmed planets match. These are real, peer-reviewed planets. "Potentially habitable" means the right
+      starlight and size for surface liquid water <i>if</i> the planet has a suitable atmosphere, which no one has yet measured for any of them.`;
+  } else if (exo.view === 'candidates') {
+    note.innerHTML = `<span class="exo-warn">⚠ Not confirmed planets.</span> <b>${list.length}</b> TESS signals would sit in their star's habitable zone
+      <i>if they are real</i>. This is the robots' own shortlist. Real discoveries start the same way: a candidate gets follow-up observations
+      (ground photometry, spectroscopy, radial velocity) until it is confirmed or rejected.`;
+  } else {
+    note.innerHTML = `The most recently flagged TESS candidates in a habitable zone, plus habitable-zone planets confirmed in
+      ${d.stats.latest_disc_year - 1}–${d.stats.latest_disc_year}. These are the newest worlds on the robots' radar.`;
+  }
+
+  const grid = document.getElementById('exo-grid');
+  if (!list.length) {
+    grid.innerHTML = '<div class="exo-empty">No worlds match these filters.</div>';
+    document.getElementById('exo-more').hidden = true;
+    return;
+  }
+  grid.innerHTML = list.slice(0, exo.shown).map(exoCardHTML).join('');
+  document.getElementById('exo-more').hidden = list.length <= exo.shown;
+}
+
+function exoCardHTML(p) {
+  const z = EXO_ZONE[p.zone] || {};
+  const img = exoSky(p, 320, 0.1);
+  const meta = p.kind === 'candidate'
+    ? `${p.disposition === 'APC' ? 'Ambiguous candidate' : 'Planet candidate'} · flagged ${escHtml(p.toi_created || '?')}`
+    : `Found ${p.disc_year || '?'} · ${escHtml(p.disc_method || '')}`;
+  return `
+    <div class="exo-card ${p.kind === 'candidate' ? 'is-cand' : ''}" data-name="${escHtml(p.name)}" tabindex="0" role="button"
+         aria-label="Robot report for ${escHtml(p.name)}">
+      <div class="exo-card-img">
+        ${img ? `<img src="${img}" alt="Real sky-survey photograph of the field around ${escHtml(p.host || p.name)}" loading="lazy"
+             onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'exo-img-fail',textContent:'sky image unavailable'}))">` : ''}
+        <div class="exo-reticle"></div>
+        <span class="exo-tier exo-tier-${p.tier}">${p.tier}</span>
+        ${p.kind === 'candidate' ? '<span class="exo-cand-flag">UNCONFIRMED</span>' : ''}
+        <span class="exo-img-cap">DSS2 photo · host star at centre</span>
+      </div>
+      <div class="exo-card-body">
+        <div class="exo-card-name">${escHtml(p.name)}</div>
+        <div class="exo-card-host">${escHtml(p.host || '')}${p.dist_ly ? ` · ${exoNum(p.dist_ly, 1)} ly` : ''}</div>
+        <div class="exo-badges">
+          <span class="exo-zone ${z.cls}">${z.label}</span>
+          <span class="exo-size">${EXO_SIZE[p.size_class]}</span>
+        </div>
+        <div class="exo-stats">
+          <div><b>${exoNum(p.radius, 2)}</b><span>R⊕</span></div>
+          <div><b>${exoNum(p.insol, 2)}</b><span>Earth flux</span></div>
+          <div><b>${p.teq_a03 != null ? Math.round(p.teq_a03) : '—'}</b><span>Teq K</span></div>
+          <div><b>${exoNum(p.esi, 2)}</b><span>ESI</span></div>
+        </div>
+        <div class="exo-card-meta">${meta}</div>
+      </div>
+    </div>`;
+}
+
+function exoFind(name) {
+  const d = exo.data;
+  return [...d.confirmed, ...d.candidates].find(p => p.name === name);
+}
+
+function exoHzDiagram(p) {
+  // Flux axis, log scale, hot (left) → cold (right)
+  const SMAX = 4, SMIN = 0.1;
+  const x = s => {
+    const v = (Math.log10(SMAX) - Math.log10(Math.min(SMAX, Math.max(SMIN, s)))) / (Math.log10(SMAX) - Math.log10(SMIN));
+    return (v * 100).toFixed(2);
+  };
+  const h = p.hz;
+  const ticks = [4, 2, 1, 0.5, 0.25, 0.1];
+  return `
+    <div class="exo-hz">
+      <div class="exo-hz-title">Where this planet sits in its star's habitable zone <small>(starlight received, Earth = 1)</small></div>
+      <div class="exo-hz-track">
+        <div class="exo-hz-band opt" style="left:${x(h.recent_venus)}%;width:${x(h.early_mars) - x(h.recent_venus)}%"></div>
+        <div class="exo-hz-band cons" style="left:${x(h.runaway)}%;width:${x(h.max_greenhouse) - x(h.runaway)}%"></div>
+        <div class="exo-hz-earth" style="left:${x(1)}%"><span>Earth's flux</span></div>
+        <div class="exo-hz-planet" style="left:${x(p.insol)}%"><span>${escHtml(p.name)}${p.insol > SMAX || p.insol < SMIN ? ' (off scale)' : ''}</span></div>
+      </div>
+      <div class="exo-hz-axis">${ticks.map(t => `<span style="left:${x(t)}%">${t}</span>`).join('')}</div>
+      <div class="exo-hz-key">
+        <span><i class="cons"></i>Conservative: runaway greenhouse ${exoNum(h.runaway, 3)} → maximum greenhouse ${exoNum(h.max_greenhouse, 3)} S⊕</span>
+        <span><i class="opt"></i>Optimistic: recent Venus ${exoNum(h.recent_venus, 3)} → early Mars ${exoNum(h.early_mars, 3)} S⊕</span>
+      </div>
+    </div>`;
+}
+
+function openExoReport(name) {
+  const p = exoFind(name);
+  if (!p) return;
+  const z = EXO_ZONE[p.zone] || {};
+  const rows = [
+    ['Status', p.kind === 'candidate' ? `TESS ${p.disposition === 'APC' ? 'ambiguous planet candidate' : 'planet candidate'} (unconfirmed)` : 'Confirmed exoplanet'],
+    ['Host star', `${escHtml(p.host || '—')}${p.spectype ? ` · ${escHtml(p.spectype)}` : ''}`],
+    ['Distance', p.dist_ly ? `${exoNum(p.dist_ly, 1)} light-years (${exoNum(p.dist_pc, 2)} pc)` : '—'],
+    ['Star temperature', p.teff ? `${exoNum(p.teff, 0)} K (Sun: 5772 K)` : '—'],
+    ['Star radius / luminosity', `${exoNum(p.rstar, 3)} R☉ · ${p.lum != null ? exoNum(p.lum, 5) + ' L☉' : '—'}`],
+    ['Planet radius', p.radius != null ? `${exoNum(p.radius, 3)} R⊕ (${EXO_SIZE[p.size_class].toLowerCase()})` : '—'],
+    ['Planet mass', p.mass != null ? `${exoNum(p.mass, 3)} M⊕${p.mass_kind ? ` <small>(${escHtml(p.mass_kind)})</small>` : ''}` : '—'],
+    ['Orbital period', p.period != null ? `${exoNum(p.period, 3)} days` : '—'],
+    ['Orbit size', p.a != null ? `${exoNum(p.a, 4)} AU` : '—'],
+    ['Eccentricity', p.ecc != null ? exoNum(p.ecc, 3) : '—'],
+    ['Starlight received', `${exoNum(p.insol, 3)} × Earth's${p.insol_derived ? ' <small>(computed by robots)</small>' : ''}`],
+    ['Equilibrium temp. (albedo 0.3)', exoC(p.teq_a03) + ' <small>· Earth: 255 K, actual surface 288 K thanks to greenhouse warming</small>'],
+    ['Earth Similarity Index', p.esi != null ? `${exoNum(p.esi, 3)} <small>(Earth = 1.000)</small>` : '—'],
+  ];
+  if (p.kind === 'confirmed') {
+    rows.push(['Discovered', `${p.disc_year || '—'} · ${escHtml(p.disc_method || '')}${p.disc_facility ? ` · ${escHtml(p.disc_facility)}` : ''}`]);
+    rows.push(['Transits its star?', p.transits ? 'Yes, so its atmosphere can be probed by transmission spectroscopy' : 'No, so transmission spectroscopy is impossible']);
+    rows.push(['JWST transmission metric', p.tsm != null
+      ? `${exoNum(p.tsm, 1)} <small>(${p.radius < 1.5 ? (p.tsm >= 10 ? 'above' : 'below') + ' the Kempton et al. threshold of 10 for terrestrial planets' : (p.tsm >= 90 ? 'above' : 'below') + ' the Kempton et al. threshold of 90 for this size'})</small>`
+      : '—']);
+    if (p.n_planets) rows.push(['Planets in system', p.n_planets]);
+  } else {
+    rows.push(['TESS magnitude', exoNum(p.tmag, 2)]);
+  }
+
+  const next = p.kind === 'candidate'
+    ? 'Next steps to confirm: ground-based photometry to rule out nearby eclipsing binaries, high-resolution imaging, reconnaissance spectroscopy of the star, and a radial-velocity mass measurement.'
+    : p.transits
+      ? 'Next step: JWST transmission or thermal-emission observations to test whether it has an atmosphere at all, then look for gases like CO₂, H₂O, CH₄ and O₃.'
+      : 'It does not transit, so its atmosphere cannot be probed by transmission. Future reflected-light missions (e.g. ELT instruments, NASA\'s Habitable Worlds Observatory) aim to image planets like this directly.';
+
+  document.getElementById('exo-modal-inner').innerHTML = `
+    <div class="exo-rep">
+      <div class="exo-rep-head">
+        <figure class="exo-rep-img">
+          <div class="exo-rep-frame">
+            <img src="${exoSky(p, 560, 0.1)}" alt="Real Digitized Sky Survey photograph centred on ${escHtml(p.host || p.name)}">
+            <div class="exo-reticle"></div>
+          </div>
+          <figcaption>Real photograph: Digitized Sky Survey (DSS2, colour), 6′ × 6′ field centred on the host star. The planet
+            itself is far too faint and too close to its star to see. Survey plates date from the 1980s–90s, so fast-moving
+            nearby stars can appear slightly off-centre. Credit: STScI / Palomar / UK Schmidt, via CDS hips2fits.</figcaption>
+        </figure>
+        <div class="exo-rep-title">
+          <div class="exo-rep-kicker">BK357 ROBOT REPORT</div>
+          <h2>${escHtml(p.name)}</h2>
+          <div class="exo-badges">
+            <span class="exo-tier exo-tier-${p.tier}">Tier ${p.tier}</span>
+            <span class="exo-zone ${z.cls}">${z.label}</span>
+            <span class="exo-size">${EXO_SIZE[p.size_class]}</span>
+            ${p.kind === 'candidate' ? '<span class="exo-cand-flag inline">UNCONFIRMED</span>' : ''}
+          </div>
+          ${p.esi != null ? `<div class="exo-esi"><div class="exo-esi-bar"><i style="width:${p.esi * 100}%"></i></div>
+            <span>Earth Similarity ${exoNum(p.esi, 3)}</span></div>` : ''}
+          <p class="exo-next">${next}</p>
+          ${p.archive_url ? `<a class="exo-link" href="${p.archive_url}" target="_blank" rel="noopener">
+            ${p.kind === 'candidate' ? 'Open on ExoFOP-TESS ↗' : 'Open on NASA Exoplanet Archive ↗'}</a>` : ''}
+        </div>
+      </div>
+      ${exoHzDiagram(p)}
+      <table class="exo-table">${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>
+      ${p.caveats.length ? `<div class="exo-caveats"><h4>⚠ Robot caveats</h4><ul>${p.caveats.map(c => `<li>${escHtml(c)}</li>`).join('')}</ul></div>` : ''}
+    </div>`;
+  document.getElementById('exo-overlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeExoReport() {
+  document.getElementById('exo-overlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+async function loadExoGallery() {
+  try {
+    exo.gallery = await (await fetch('/api/exo/gallery')).json();
+    renderExoGallery();
+  } catch {
+    document.getElementById('exo-gallery').innerHTML = '<div class="exo-empty">Gallery unavailable.</div>';
+  }
+}
+
+function renderExoGallery() {
+  const items = exo.gallery.filter(g => exo.galKind === 'all' || g.kind === exo.galKind);
+  document.getElementById('exo-gallery').innerHTML = items.map(g => `
+    <figure class="exo-gal-item">
+      <a href="${g.page}" target="_blank" rel="noopener" class="exo-gal-img">
+        <img src="${g.src}" alt="${escHtml(g.title)}: ${escHtml(g.kind)}, ${escHtml(g.telescope)}" loading="lazy">
+        <span class="exo-gal-kind">${escHtml(g.kind)}</span>
+      </a>
+      <figcaption>
+        <div class="exo-gal-title">${escHtml(g.title)}</div>
+        <div class="exo-gal-scope">${escHtml(g.telescope)} · ${g.year}</div>
+        <p>${escHtml(g.caption)}</p>
+        <p class="exo-gal-life"><b>For life:</b> ${escHtml(g.life)}</p>
+        <div class="exo-gal-credit">Credit: ${escHtml(g.credit)} · <a href="${g.page}" target="_blank" rel="noopener">source ↗</a></div>
+      </figcaption>
+    </figure>`).join('');
+}
+
+function exoMethodsHTML() {
+  const M = [
+    { t: 'Habitable zone', b: `The range of starlight in which a rocky planet with an Earth-like atmosphere could keep surface liquid water.
+        Limits are polynomials in stellar temperature from 1-D climate models: <b>runaway greenhouse → maximum greenhouse</b> (conservative) and
+        <b>recent Venus → early Mars</b> (optimistic, based on evidence that early Mars and Venus once had water).`,
+      c: 'Kopparapu et al. 2014, ApJL 787 L29' },
+    { t: 'Starlight received', b: `Taken from the archive when available. Otherwise S = L / (a²√(1−e²)), where L comes from the star's radius and
+        temperature and <i>a</i> from Kepler's third law. The √(1−e²) term averages the flux over an eccentric orbit.`,
+      c: 'Stefan–Boltzmann law; Kepler III' },
+    { t: 'Rock or gas?', b: `Few planets above ~1.6 Earth radii are pure rock. Between 1.5 and 2.0 R⊕ the population thins out (the "radius valley"),
+        and larger planets mostly hold thick H/He envelopes. When only a mass is known, radius is estimated with a mass–radius relation and flagged.`,
+      c: 'Rogers 2015; Fulton et al. 2017; Chen & Kipping 2017' },
+    { t: 'Earth Similarity Index', b: `ESI = 1 − √(½[((S−1)/(S+1))² + ((R−1)/(R+1))²]), using starlight S and radius R relative to Earth.
+        It measures similarity, <b>not</b> the probability of life. Venus-like and Earth-like worlds can score alike.`,
+      c: 'Schulze-Makuch et al. 2011; PHL @ UPR Arecibo' },
+    { t: 'Equilibrium temperature', b: `T<sub>eq</sub> = 278.6 K · S<sup>¼</sup> · (1−A)<sup>¼</sup> with Bond albedo A = 0.3 and heat spread over the whole planet.
+        Earth's is 255 K, yet its real surface averages 288 K because of the greenhouse effect. T<sub>eq</sub> is never the surface temperature.`,
+      c: 'Radiative balance' },
+    { t: 'JWST observability', b: `The Transmission Spectroscopy Metric estimates the signal-to-noise JWST would get from a planet's atmosphere during transit.
+        Suggested cut-offs: >10 for terrestrial planets, >90 for larger ones. It applies only to planets that transit.`,
+      c: 'Kempton et al. 2018, PASP 130, 114401' },
+    { t: 'Red-dwarf caveats', b: `Most habitable-zone planets found so far orbit M dwarfs. Their zones lie so close in that planets are probably tidally
+        locked, and young M dwarfs flare violently. JWST has not yet confirmed an atmosphere on any TRAPPIST-1 planet: b and c look bare or
+        nearly so, and for habitable-zone e only a thick hydrogen-rich envelope has been ruled out.`,
+      c: 'Barnes 2017; Greene et al. 2023; Zieba et al. 2023; JWST TRAPPIST-1 e results 2025' },
+    { t: 'Habitable ≠ inhabited', b: `Every claim of a biosignature on an exoplanet so far (e.g. DMS on K2-18 b) remains unconfirmed or disputed. The robots find
+        <i>places worth looking</i>, not life. A confirmed detection would need several independent gases out of chemical equilibrium,
+        replicated by separate teams.`,
+      c: 'Scientific consensus as of 2026' },
+  ];
+  return M.map(m => `
+    <div class="exo-method"><h4>${m.t}</h4><p>${m.b}</p><div class="exo-cite">${m.c}</div></div>`).join('');
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// BK357 SKY SCANNER — live ZTF transients (ALeRCE) · VSX vetting · TNS check
+// ══════════════════════════════════════════════════════════════════════════
+let sky = { data: null, filter: 'all' };
+
+function initSky() {
+  const panel = document.getElementById('sky-panel');
+  if (panel.dataset.init) return;
+  panel.dataset.init = '1';
+  document.getElementById('sky-filters').addEventListener('click', e => {
+    const b = e.target.closest('.exo-chip');
+    if (!b) return;
+    sky.filter = b.dataset.hunt;
+    document.querySelectorAll('#sky-filters .exo-chip').forEach(x => x.classList.toggle('active', x === b));
+    renderSkyGrid();
+  });
+  loadSky();
+}
+
+async function loadSky() {
+  try {
+    const res = await fetch('/api/sky/scan');
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || res.status);
+    sky.data = d;
+  } catch (err) {
+    document.getElementById('sky-grid').innerHTML =
+      `<div class="exo-empty">Scanner offline: ${escHtml(String(err.message || err))}. The public alert services may be busy. Try again shortly.</div>`;
+    return;
+  }
+  renderSkyStatus();
+  renderSkyFilters();
+  renderSkyGrid();
+}
+
+function renderSkyStatus() {
+  const d = sky.data;
+  const ok = (on, label, note) => `<span class="sky-src ${on ? 'on' : 'off'}"><i></i>${label}<small>${note}</small></span>`;
+  document.getElementById('sky-status').innerHTML = `
+    <div class="sky-src-row">
+      ${ok(true, 'ZTF via ALeRCE', 'live alerts + ML classes')}
+      ${ok(true, 'AAVSO VSX', 'known-variable check')}
+      ${ok(d.tns_connected, 'IAU TNS', d.tns_connected ? `${d.tns_count} recent transients cross-checked` : 'not connected: needs a TNS bot ID')}
+    </div>
+    <div class="sky-meta">Scan ${escHtml(d.generated_utc)} · MJD ${d.mjd} · ${d.objects.length} objects on the robots' list
+      ${d.errors.length ? `· <span class="exo-warn">${d.errors.map(escHtml).join(', ')}</span>` : ''}</div>`;
+}
+
+function renderSkyFilters() {
+  const counts = {};
+  sky.data.objects.forEach(o => { counts[o.hunt] = (counts[o.hunt] || 0) + 1; });
+  document.getElementById('sky-filters').innerHTML =
+    `<button class="exo-chip active" data-hunt="all">All (${sky.data.objects.length})</button>` +
+    sky.data.hunts.filter(h => counts[h.key]).map(h =>
+      `<button class="exo-chip" data-hunt="${h.key}" title="${escHtml(h.why)}">${escHtml(h.label)} (${counts[h.key]})</button>`).join('');
+}
+
+function skyLightcurve(lc) {
+  if (!lc || lc.length < 2) return '<div class="sky-lc-empty">Light curve: too few detections yet</div>';
+  const W = 300, H = 90, P = 6;
+  const t0 = Math.min(...lc.map(p => p[0])), t1 = Math.max(...lc.map(p => p[0]));
+  const m0 = Math.min(...lc.map(p => p[1])) - 0.15, m1 = Math.max(...lc.map(p => p[1])) + 0.15;
+  const x = t => P + (t1 === t0 ? 0.5 : (t - t0) / (t1 - t0)) * (W - 2 * P);
+  const y = m => P + (m - m0) / (m1 - m0) * (H - 2 * P);          // magnitudes: brighter = up
+  const col = { g: '#4ade80', r: '#f87171', i: '#fbbf24' };
+  const pts = lc.map(p => `<circle cx="${x(p[0]).toFixed(1)}" cy="${y(p[1]).toFixed(1)}" r="2.6" fill="${col[p[3]] || '#9ba8c8'}">
+      <title>${p[3]} = ${p[1]} ± ${p[2]} mag · MJD ${p[0]}</title></circle>`).join('');
+  return `<svg class="sky-lc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Light curve: brightness over ${(t1 - t0).toFixed(1)} days">
+      <text x="${W - P}" y="12" text-anchor="end">${(t1 - t0).toFixed(1)} d · ${m0 + 0.15 < 99 ? (m0 + 0.15).toFixed(1) : ''}–${(m1 - 0.15).toFixed(1)} mag</text>${pts}</svg>
+    <div class="sky-lc-key"><span style="color:#4ade80">● g</span> <span style="color:#f87171">● r</span> <span>brighter ↑</span></div>`;
+}
+
+function skyCardHTML(o) {
+  const st = o.stamps || {};
+  const stamp = (t, label) => st[t]
+    ? `<figure><img src="${st[t]}" alt="ZTF ${label} image of ${escHtml(o.oid)}" loading="lazy"
+         onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'exo-img-fail',textContent:'n/a'}))"><figcaption>${label}</figcaption></figure>`
+    : '';
+  const trend = o.trend_mag_per_day == null ? '—'
+    : o.trend_mag_per_day < -0.02 ? `brightening ${Math.abs(o.trend_mag_per_day).toFixed(2)} mag/day`
+    : o.trend_mag_per_day > 0.02 ? `fading ${o.trend_mag_per_day.toFixed(2)} mag/day` : 'steady';
+  const v = o.vsx || {};
+  const vsx = !v.checked ? '<span class="sky-chk unk">VSX: not checked</span>'
+    : v.match ? `<span class="sky-chk bad">VSX: known variable ${escHtml(v.name)} (${escHtml(v.type)}, ${v.sep_arcsec}″)</span>`
+    : '<span class="sky-chk good">VSX: no known variable within 5″</span>';
+  const t = o.tns;
+  const tns = t == null ? `<a class="sky-chk unk" href="${o.tns_search_url}" target="_blank" rel="noopener">TNS: check manually ↗</a>`
+    : t.match ? `<span class="sky-chk info">TNS: ${escHtml(t.name)}${t.type ? ' · ' + escHtml(t.type) : ' · unclassified'}${t.redshift ? ' · z=' + escHtml(t.redshift) : ''}</span>`
+    : '<span class="sky-chk good">TNS: not yet reported</span>';
+  return `
+    <article class="sky-card">
+      <div class="sky-stamps">${stamp('science', 'New image')}${stamp('template', 'Reference')}${stamp('difference', 'Difference')}</div>
+      <div class="sky-body">
+        <div class="sky-top">
+          <div>
+            <div class="sky-oid">${escHtml(o.oid)}</div>
+            <div class="sky-hunt">${escHtml(o.hunt_label)}</div>
+          </div>
+          <div class="sky-score" title="${escHtml(o.score_why.join(' · '))}">${o.score.toFixed(1)}<small>BK357</small></div>
+        </div>
+        <div class="exo-badges">
+          <span class="exo-zone z-cons">${escHtml(o.cls)} · ${(o.prob * 100).toFixed(0)}%</span>
+          <span class="exo-size">${o.age_days < 1 ? (o.age_days * 24).toFixed(0) + ' h' : o.age_days.toFixed(1) + ' d'} old</span>
+          <span class="exo-size">${o.ndet} detections</span>
+          ${o.pending ? '<span class="exo-cand-flag inline" title="Brightness and VSX check arrive on the next refresh">details pending</span>' : ''}
+        </div>
+        <div class="exo-stats sky-stats">
+          <div><b>${o.peak_mag ?? '—'}</b><span>peak ${o.peak_band || ''} mag</span></div>
+          <div><b>${o.last_mag ?? '—'}</b><span>latest ${o.last_band || ''}</span></div>
+          <div class="sky-trend"><b>${trend}</b><span>trend</span></div>
+        </div>
+        ${skyLightcurve(o.lightcurve)}
+        <div class="sky-checks">${vsx}${tns}</div>
+        <details class="sky-why"><summary>Why the robots ranked it</summary>
+          <p>${escHtml(o.hunt_why)}</p><ul>${o.score_why.map(w => `<li>${escHtml(w)}</li>`).join('')}</ul>
+          <p class="sky-coord">RA ${o.ra.toFixed(5)}° · Dec ${o.dec.toFixed(5)}° · classifier ${escHtml(o.classifier)}</p></details>
+        <div class="sky-links">
+          <a class="exo-link" href="${o.alerce_url}" target="_blank" rel="noopener">ALeRCE explorer ↗</a>
+          <a class="exo-link" href="${o.tns_search_url}" target="_blank" rel="noopener">TNS ↗</a>
+        </div>
+      </div>
+    </article>`;
+}
+
+function renderSkyGrid() {
+  const list = sky.data.objects.filter(o => sky.filter === 'all' || o.hunt === sky.filter);
+  document.getElementById('sky-grid').innerHTML = list.length
+    ? list.map(skyCardHTML).join('')
+    : '<div class="exo-empty">Nothing in this category tonight.</div>';
+}

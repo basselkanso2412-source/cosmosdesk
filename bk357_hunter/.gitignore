@@ -1,0 +1,5 @@
+.venv/
+results/*/lightcurve.npz
+__pycache__/
+results/
+assets/
