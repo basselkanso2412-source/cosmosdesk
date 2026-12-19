@@ -1,3 +1,5 @@
 bk357_hunter/
 .venv/
 __pycache__/
+tess_robots/
+.github/

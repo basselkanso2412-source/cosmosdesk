@@ -174,6 +174,23 @@ def sky_scan_route():
     return resp
 
 
+@app.route('/api/tess/discoveries')
+def tess_discoveries():
+    """BK357 TESS robots: stars found in NASA TESS data that no catalogue lists (written by GitHub Actions)."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'tess_discoveries.json')
+    try:
+        with open(path, encoding='utf-8') as f:
+            data = json.load(f)
+    except Exception as e:
+        return jsonify({'error': 'Discoveries file unreadable: ' + type(e).__name__}), 500
+    order = {'accepted': 0, 'submitted': 1, 'checked': 2, 'robot_candidate': 3, 'rejected': 4}
+    data['finds'].sort(key=lambda f: f.get('found_utc', ''), reverse=True)           # newest first…
+    data['finds'].sort(key=lambda f: order.get(f.get('status'), 9))                 # …within each status
+    resp = jsonify(data)
+    resp.headers['Cache-Control'] = 'public, max-age=300, s-maxage=3600'
+    return resp
+
+
 @app.route('/api/exo/gallery')
 def exo_gallery():
     resp = jsonify(EXO_GALLERY)
