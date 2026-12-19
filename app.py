@@ -428,6 +428,26 @@ def submit_tns(oid):
                                            'Classify with a standard tool (e.g. SNID / NGSF) and quote the match.'],
                         f'TNS_classification_{o["oid"]}.txt')
 
+@app.route('/submit/zenodo/<kind>/<tic>', defaults={'period': None})
+@app.route('/submit/zenodo/<kind>/<tic>/<period>')
+def submit_zenodo(kind, tic, period):
+    x = None
+    if kind == 'tess':
+        x = rd.find_tess(tic)
+    elif kind == 'hunter' and period:
+        try:
+            x = rd.find_hunter_signal(tic, float(period))
+        except ValueError:
+            x = None
+        if x and x.get('class') != 'Independent Unverified Candidate':
+            x = None
+    if not x:
+        return Response('No BK357 find with that ID', status=404)
+    meta = rd.zenodo_meta(kind, x)
+    return _submit_page('zenodo', meta['metadata']['title'], 'A dated, citable public record of this BK357 find (DOI)',
+                        rd.zenodo_fields(meta), rd.zenodo_checklist(), f'Zenodo_draft_TIC{tic}.txt',
+                        img=meta['figures'][0] if meta['figures'] else None)
+
 # ── Entry ───────────────────────────────────────────────────────────────────────
 
 if __name__ == '__main__':

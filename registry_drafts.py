@@ -6,6 +6,9 @@ email alerts, so both always show the same fields.
   CTOI  (ExoFOP-TESS Community TOI): new planet candidates → BK-08 Discovery Hunter
   TNS   (IAU Transient Name Server): classification reports → Sky Scanner transients (needs your spectrum)
 
+  Zenodo (CERN open repository): a citable, DOI-stamped, dated record of a BK357 find (TESS variables,
+        BK-08 candidates). Gives you public priority with a timestamp; it is not a peer-reviewed claim.
+
 Nothing here submits anything. The registries accept submissions only from a logged-in person.
 """
 
@@ -28,6 +31,10 @@ OFFICIAL = {
     'tns': {'name': 'IAU Transient Name Server', 'url': 'https://www.wis-tns.org/',
             'how': 'Log in to TNS → find the object (cone search) → "Classification report". '
                    'Requires your own classification spectrum.'},
+    'zenodo': {'name': 'Zenodo', 'url': 'https://zenodo.org/uploads/new',
+               'how': 'Log in to Zenodo → New upload → drop in the evidence figure and the draft .txt → paste the fields '
+                      'below → Publish. Publishing mints a permanent DOI dated today: check everything first, '
+                      'a published record cannot be deleted.'},
 }
 
 
@@ -146,6 +153,66 @@ def find_hunter_signal(tic, period):
         if str(s['tic']) == str(tic) and (best is None or abs(s['period'] - period) < abs(best['period'] - period)):
             best = s
     return best if best and abs(best['period'] - period) / period < 1e-3 else None
+
+
+# ── Zenodo (dated, citable record) ───────────────────────────────────────────
+
+def _creator():
+    return os.getenv('ZENODO_CREATOR') or 'TO FILL: Family name, Given name'
+
+
+def zenodo_meta(kind, x):
+    """Zenodo deposition metadata for a TESS variable ('tess') or a BK-08 candidate ('hunter')."""
+    tic = x['tic']
+    if kind == 'tess':
+        title = f'{x["name"]}: a new {x.get("kind", "variable star").lower()} in NASA TESS photometry (BK357)'
+        desc = (f'<p>{x.get("summary", "")}</p><p>Period {x["period_d"]} d; primary depth {x.get("depth_pct")} %; '
+                f'secondary {x.get("secondary_pct")} %. Epoch {x.get("epoch_bjd", "n/a")} BJD. Position RA {x["ra"]:.5f}°, '
+                f'Dec {x["dec"]:+.5f}° (J2000). TESS sectors {", ".join(map(str, x.get("sectors") or []))}.</p>'
+                f'<p>Pixel check: {x.get("pixel_check", "n/a")}. Catalogues checked: {x.get("catalogues", "n/a")}.</p>')
+        kw = ['TESS', 'variable star', 'eclipsing binary' if 'eclips' in (x.get('kind') or '').lower() else 'periodic variable']
+        figs = x.get('images') or []
+        base = SITE
+    else:
+        title = f'TIC {tic}: a transit-like signal at P = {x["period"]:.4f} d (BK-08 Discovery Hunter, unverified)'
+        desc = (f'<p>Independent Unverified Candidate found by a blind BLS search of NASA TESS 2-min SPOC photometry. '
+                f'It is not a confirmed planet.</p><p>P = {x["period"]:.6f} d, epoch {x["epoch_bjd"]:.5f} BJD_TDB, '
+                f'depth {x["depth_ppm"]:.0f} ± {x["depth_err_ppm"]:.0f} ppm, duration {x["duration_h"]:.2f} h, SDE {x["sde"]}, '
+                f'SNR {x["snr"]}, {x["n_transits"]} transits. Planet radius if real: {x.get("radius_earth") or "?"} R⊕.</p>'
+                f'<p>Vetting passed: odd/even ({x["odd_even_sigma"]}σ), secondary eclipse ({x["secondary_sigma"]}σ), physical '
+                f'maximum duration, out-of-transit shape, repeat-period, TESS-orbit. Not yet done: '
+                f'{", ".join(x.get("checks_not_done") or [])}. Not in the NASA Exoplanet Archive or TOI list at '
+                f'{x["analysed_utc"]}.</p>')
+        kw = ['TESS', 'exoplanet candidate', 'transit', 'M dwarf']
+        figs = [x['figure']] if x.get('figure') else []
+        base = RAW
+    desc += ('<p>Data: NASA TESS mission, retrieved from MAST. Analysis: BK357 robots, CosmosDesk '
+             f'(<a href="{SITE}">{SITE}</a>).</p>')
+    return {'metadata': {
+        'upload_type': 'dataset', 'title': title, 'creators': [{'name': _creator()}],
+        'description': desc, 'keywords': kw + ['BK357', 'CosmosDesk'], 'access_right': 'open', 'license': 'cc-by-4.0',
+        'related_identifiers': [{'identifier': f'https://exofop.ipac.caltech.edu/tess/target.php?id={tic}',
+                                 'relation': 'isSupplementTo', 'resource_type': 'dataset'}],
+        'notes': 'Draft prepared by the BK357 robots. Review every field before publishing.'},
+        'figures': [base + f for f in figs]}
+
+
+def zenodo_fields(meta):
+    m = meta['metadata']
+    import re as _re
+    return [('Upload type', 'Dataset'), ('Title', m['title']),
+            ('Creators', '; '.join(c['name'] for c in m['creators'])),
+            ('Description', _re.sub(r'<[^>]+>', '', m['description'].replace('</p><p>', '\n\n'))),
+            ('Keywords', ', '.join(m['keywords'])), ('License', 'Creative Commons Attribution 4.0 (CC BY 4.0)'),
+            ('Related identifier', m['related_identifiers'][0]['identifier'] + '  (is supplement to)'),
+            ('Files to upload', '\n'.join(meta['figures']) or '—')]
+
+
+def zenodo_checklist():
+    return ['Put your real name in Creators (Family, Given) and add your ORCID if you have one.',
+            'Search Zenodo and the literature for this TIC: no one has published it since the robots checked.',
+            'Upload the evidence figure(s) and the draft .txt.',
+            'Publishing mints a permanent DOI dated today: it cannot be deleted, only versioned.']
 
 
 # ── TNS classification (Sky Scanner) ────────────────────────────────────────

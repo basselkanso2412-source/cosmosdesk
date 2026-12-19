@@ -14,7 +14,11 @@ Sources
 
 Nothing is ever submitted anywhere automatically. Each object is emailed once (state file).
 
-Env: RESEND_API_KEY, NOTIFY_TO   (optional: TNS_ID, TNS_NAME, TNS_TYPE, NOTIFY_FROM, DISCOVERER)
+Zenodo: with the optional ZENODO_TOKEN secret (scope deposit:write), each TESS find and BK-08 candidate also gets an
+UNPUBLISHED Zenodo draft (metadata + figures + draft .txt); the email button opens it and you press Publish.
+Without the token the button opens the copy-paste page instead. The robots never publish.
+
+Env: RESEND_API_KEY, NOTIFY_TO   (optional: ZENODO_TOKEN, ZENODO_CREATOR, TNS_ID, TNS_NAME, TNS_TYPE, NOTIFY_FROM)
 Usage: python scripts/bk357_notify.py [--dry-run] [--state bk357_notified.json] [--only tess,sky,exo]
 """
 
@@ -38,6 +42,36 @@ def button(href, label, color='#4ade80'):
             f'background:{color};color:#04110a;font-weight:800;text-decoration:none">{E(label)}</a>')
 
 SITE = 'https://cosmosdesk.vercel.app'
+ZENODO = os.getenv('ZENODO_URL', 'https://zenodo.org')
+LIVE = {'drafts': False}            # set in main(): only a real run may create Zenodo drafts
+
+
+def zenodo_button(kind, x, draft_txt):
+    """Unpublished Zenodo draft if a token is configured, else the copy-paste page. Never publishes."""
+    page = f'{SITE}/submit/zenodo/{kind}/{x["tic"]}' + (f'/{x["period"]:.6f}' if kind == 'hunter' else '')
+    tok = os.getenv('ZENODO_TOKEN')
+    if not (tok and LIVE['drafts']):
+        return button(page, 'Prepare Zenodo record ↗', '#60a5fa')
+    try:
+        h = {'Authorization': f'Bearer {tok}'}
+        meta = rd.zenodo_meta(kind, x)
+        d = requests.post(f'{ZENODO}/api/deposit/depositions', json={}, headers=h, timeout=60)
+        d.raise_for_status()
+        d = d.json()
+        bucket = d['links']['bucket']
+        for url in meta['figures']:
+            img = requests.get(url, timeout=60)
+            img.raise_for_status()
+            requests.put(f'{bucket}/{url.rsplit("/", 1)[-1]}', data=img.content, headers=h, timeout=120).raise_for_status()
+        requests.put(f'{bucket}/BK357_draft_TIC{x["tic"]}.txt', data=draft_txt.encode('utf-8'), headers=h,
+                     timeout=60).raise_for_status()
+        requests.put(f'{ZENODO}/api/deposit/depositions/{d["id"]}', json={'metadata': meta['metadata']}, headers=h,
+                     timeout=60).raise_for_status()
+        print(f'Zenodo draft {d["id"]} created for TIC {x["tic"]} (unpublished)')
+        return button(f'{ZENODO}/uploads/{d["id"]}', 'Review & publish on Zenodo ↗', '#60a5fa')
+    except Exception as e:
+        print(f'::warning::Zenodo draft failed for TIC {x["tic"]}: {type(e).__name__}: {e}')
+        return button(page, 'Prepare Zenodo record ↗', '#60a5fa')
 RARE = {'TDE', 'SLSN', 'Microlensing'}
 E = html.escape
 
@@ -155,6 +189,7 @@ def tess_card(f):
         <tr><td>Catalogues</td><td style="color:#e8edf5">{E(f.get('catalogues', ''))}</td></tr>
       </table>
       {button(f'{SITE}/submit/vsx/{f["tic"]}', 'Submit to VSX ↗')}
+      {zenodo_button('tess', f, rd.as_text(f'{f["name"]}: new variable star', rd.vsx_fields(f), rd.vsx_checklist(), 'vsx'))}
       <p style="color:#9ba8c8;font-size:12px;margin:8px 0 0">Opens your submission page: every field ready to copy, the
          official VSX form one click away. The same draft is attached as VSX_draft_TIC{f['tic']}.txt.</p>
     </div>"""
@@ -339,6 +374,7 @@ def hunter_card(g):
             not yet done: {', '.join(g.get('checks_not_done', []))}</td></tr>
       </table>
       {button(f'{SITE}/submit/ctoi/{g["tic"]}/{g["period"]:.6f}', 'Submit CTOI to ExoFOP ↗', '#fbbf24')}
+      {zenodo_button('hunter', g, rd.as_text(f'TIC {g["tic"]}: planet candidate', rd.ctoi_fields(g), rd.ctoi_checklist(), 'ctoi'))}
       {button(f'https://exofop.ipac.caltech.edu/tess/target.php?id={g["tic"]}', 'Check ExoFOP target ↗', '#9ba8c8')}
     </div>"""
 
@@ -385,6 +421,7 @@ def main():
     ap.add_argument('--only', default='hunter,tess,sky,exo')
     a = ap.parse_args()
     only = set(a.only.split(','))
+    LIVE['drafts'] = not a.dry_run and bool(os.getenv('RESEND_API_KEY') and os.getenv('NOTIFY_TO'))
     state = json.load(open(a.state)) if os.path.exists(a.state) else {}
 
     def safe(name, fn):

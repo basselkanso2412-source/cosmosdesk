@@ -3202,6 +3202,8 @@ function tessCardHTML(f) {
           <a class="exo-link" href="https://vsx.aavso.org/index.php?view=results.get&coords=${encodeURIComponent(coord)}&format=d&size=30&unit=3" target="_blank" rel="noopener">VSX ↗</a>
           <a class="exo-link" href="https://simbad.cds.unistra.fr/simbad/sim-coo?Coord=${encodeURIComponent(coord)}&Radius=10&Radius.unit=arcsec" target="_blank" rel="noopener">SIMBAD ↗</a>
           <a class="exo-link" href="https://mast.stsci.edu/portal/Mashup/Clients/Mast/Portal.html?searchQuery=${encodeURIComponent('TIC ' + f.tic)}" target="_blank" rel="noopener">MAST ↗</a>
+          ${['checked', 'robot_candidate'].includes(f.status) ? `<a class="sky-track-btn" href="/submit/vsx/${f.tic}">Submit to VSX ↗</a>
+          <a class="sky-track-btn" href="/submit/zenodo/tess/${f.tic}">Zenodo record ↗</a>` : ''}
         </div>
       </div>
     </article>`;
@@ -3425,7 +3427,8 @@ function huntCard(g) {
         <div class="sky-links">
           <a class="exo-link" href="https://exofop.ipac.caltech.edu/tess/target.php?id=${g.tic}" target="_blank" rel="noopener">ExoFOP ↗</a>
           <a class="exo-link" href="https://mast.stsci.edu/portal/Mashup/Clients/Mast/Portal.html?searchQuery=TIC%20${g.tic}" target="_blank" rel="noopener">MAST data ↗</a>
-          ${iuc ? `<a class="sky-track-btn" href="/submit/ctoi/${g.tic}/${g.period.toFixed(6)}">Prepare CTOI ↗</a>` : ''}
+          ${iuc ? `<a class="sky-track-btn" href="/submit/ctoi/${g.tic}/${g.period.toFixed(6)}">Prepare CTOI ↗</a>
+          <a class="sky-track-btn" href="/submit/zenodo/hunter/${g.tic}/${g.period.toFixed(6)}">Zenodo record ↗</a>` : ''}
         </div>
       </div>
     </article>`;

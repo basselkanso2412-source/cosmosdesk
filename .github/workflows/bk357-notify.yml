@@ -42,6 +42,8 @@ jobs:
           TNS_ID: ${{ secrets.TNS_ID }}
           TNS_NAME: ${{ secrets.TNS_NAME }}
           TNS_TYPE: ${{ secrets.TNS_TYPE }}
+          ZENODO_TOKEN: ${{ secrets.ZENODO_TOKEN }}
+          ZENODO_CREATOR: ${{ secrets.ZENODO_CREATOR }}
         run: python scripts/bk357_notify.py --state bk357_notified.json
 
       - name: Save alert state
