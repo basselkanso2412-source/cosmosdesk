@@ -96,7 +96,7 @@ def vsx_fields(f, discoverer='TO FILL: your name exactly as it should appear (e.
          'TO MEASURE (deepest dip)' if cpv else 'TO MEASURE (primary minimum)'),
         ('Eclipse duration (% of P)', str(f['eclipse_duration_pct']) if f.get('eclipse_duration_pct') else
          'not applicable' if cpv else 'TO MEASURE'),
-        ('Spectral type', 'cool dwarf (TIC Teff < 4500 K); use a published type if one exists'),
+        ('Spectral type', f.get('spectral_type') or 'cool dwarf (TIC Teff < 4500 K); use a published type if one exists'),
         ('Discoverer', discoverer),
         ('Remarks', remarks),
         ('Figures', ' '.join(SITE + p for p in f.get('images', []))),
@@ -165,12 +165,16 @@ def zenodo_meta(kind, x):
     """Zenodo deposition metadata for a TESS variable ('tess') or a BK-08 candidate ('hunter')."""
     tic = x['tic']
     if kind == 'tess':
-        title = f'{x["name"]}: a new {x.get("kind", "variable star").lower()} in NASA TESS photometry (BK357)'
+        title = x.get('zenodo_title') or f'{x["name"]}: a new {x.get("kind", "variable star").lower()} in NASA TESS photometry (BK357)'
         desc = (f'<p>{x.get("summary", "")}</p><p>Period {x["period_d"]} d; primary depth {x.get("depth_pct")} %; '
                 f'secondary {x.get("secondary_pct")} %. Epoch {x.get("epoch_bjd", "n/a")} BJD. Position RA {x["ra"]:.5f}°, '
                 f'Dec {x["dec"]:+.5f}° (J2000). TESS sectors {", ".join(map(str, x.get("sectors") or []))}.</p>'
                 f'<p>Pixel check: {x.get("pixel_check", "n/a")}. Catalogues checked: {x.get("catalogues", "n/a")}.</p>')
-        kw = ['TESS', 'variable star', 'eclipsing binary' if 'eclips' in (x.get('kind') or '').lower() else 'periodic variable']
+        if x.get('youth'):
+            kw0 = ['young stars', 'pre-main sequence', x['youth']['association']]
+        else:
+            kw0 = []
+        kw = kw0 + ['TESS', 'variable star', 'eclipsing binary' if 'eclips' in (x.get('kind') or '').lower() else 'periodic variable']
         figs = x.get('images') or []
         base = SITE
     else:

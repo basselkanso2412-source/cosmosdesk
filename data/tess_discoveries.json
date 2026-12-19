@@ -7,7 +7,9 @@
       "name": "TIC 436693263",
       "nickname": "BK357-1",
       "other_ids": [
-        "Gaia DR3 5861580639046056832"
+        "2MASS J12550879-6532056",
+        "Gaia DR3 5861580639046056832",
+        "UCAC4 123-079303"
       ],
       "kind": "Eclipsing binary (eclipses switched on)",
       "ra": 193.78625,
@@ -27,11 +29,11 @@
         100,
         101
       ],
-      "summary": "Two red dwarfs on an eccentric 2.88-day orbit. TESS saw no eclipses in 2019, 2021 or 2023, then 13%-deep eclipses in every sector of 2025-26. The orbit is probably being tilted by a third star, so the pair has only recently started to eclipse as seen from Earth.",
+      "summary": "Two young (~4.5 million years) pre-main-sequence M dwarfs in the Scorpius-Centaurus association, on an eccentric 2.88-day orbit. TESS saw no eclipses in 2019, 2021 or 2023, then 13%-deep eclipses in every sector of 2025-26. The orbit is probably being tilted by a third star, so the pair has only recently started to eclipse as seen from Earth; occultation by circumstellar material is not yet excluded. Eclipsing binaries this young are rare calibrators of how stars form.",
       "pixel_check": "Eclipses are on the target star (difference image, Sector 100).",
-      "catalogues": "Not in VSX, Gaia DR3 eclipsing/variable tables, ASAS-SN, ATLAS, GCVS, the TESS EB catalogue or Kostov et al. 2025 (vetted list and ML target list). SIMBAD not yet checked.",
+      "catalogues": "Not in VSX (re-checked 2026-12-20), Gaia DR3 eclipsing/variable tables, ASAS-SN, ATLAS, GCVS, the TESS EB catalogue or Kostov et al. 2025. SIMBAD (2026-12-20): UCAC4 123-079303, type Y*? (young star candidate), 4 papers, all on youth or Sco-Cen membership (Zari+2018, Gagne+2018, Kerr+2021: age 4.5 Myr, Ratzenboeck+2023); none reports eclipses.",
       "status": "checked",
-      "status_note": "Ready for VSX submission. Check SIMBAD first.",
+      "status_note": "Ready for VSX submission. SIMBAD checked 2026-12-20: known young Sco-Cen star, eclipses not previously reported.",
       "found_by": "BK357 CosmosDesk robots",
       "found_utc": "2026-12-19",
       "images": [
@@ -41,7 +43,19 @@
       "epoch_bjd": 2461085.73591,
       "eclipse_duration_pct": 2.8,
       "epoch_note": "Primary-minimum epoch and eclipse duration measured by BK357 from TESS 2-min SPOC data (sectors [100]); BJD(TDB) = BTJD + 2457000. Measured depth agrees with the catalogued value.",
-      "constellation": "Mus (Musca)"
+      "constellation": "Mus (Musca)",
+      "spectral_type": "pre-main-sequence M dwarf (Sco-Cen member; Gaia BP-RP 2.61)",
+      "youth": {
+        "age_myr": 4.5,
+        "association": "Scorpius-Centaurus",
+        "refs": [
+          "2018A&A...620A.172Z",
+          "2018ApJ...868...32G",
+          "2021ApJ...917...23K",
+          "2023A&A...677A..59R"
+        ]
+      },
+      "zenodo_title": "TIC 436693263 (UCAC4 123-079303): eclipses appearing in a young (~5 Myr) Sco-Cen M-dwarf binary, from NASA TESS (BK357)"
     },
     {
       "tic": 167458680,
