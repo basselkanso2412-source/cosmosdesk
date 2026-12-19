@@ -3,7 +3,12 @@ name: BK357 sky alerts   # all three robot teams: Discoveries, Sky Scanner, Astr
 on:
   schedule:
     - cron: '17 */3 * * *'      # every 3 hours (UTC)
-  workflow_dispatch: {}          # run manually from the Actions tab
+  workflow_dispatch:             # run manually from the Actions tab
+    inputs:
+      zenodo_test:
+        description: 'TIC of a TESS find: create ONE unpublished Zenodo draft and stop (no email, no state change)'
+        required: false
+        default: ''
   workflow_run:                  # alert right after the TESS robots or the BK-08 hunter publish new finds
     workflows: ["BK357 TESS robots", "BK-08 Discovery Hunter"]
     types: [completed]
@@ -35,7 +40,15 @@ jobs:
           key: bk357-state-${{ github.run_id }}
           restore-keys: bk357-state-
 
+      - name: Zenodo test (manual only)
+        if: ${{ github.event.inputs.zenodo_test != '' && github.event.inputs.zenodo_test != null }}
+        env:
+          ZENODO_TOKEN: ${{ secrets.ZENODO_TOKEN }}
+          ZENODO_CREATOR: ${{ secrets.ZENODO_CREATOR }}
+        run: python scripts/bk357_notify.py --zenodo-test "${{ github.event.inputs.zenodo_test }}"
+
       - name: Scan and email
+        if: ${{ github.event.inputs.zenodo_test == '' || github.event.inputs.zenodo_test == null }}
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           NOTIFY_TO: ${{ secrets.NOTIFY_TO }}

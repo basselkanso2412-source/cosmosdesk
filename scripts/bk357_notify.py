@@ -419,7 +419,19 @@ def main():
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--state', default='bk357_notified.json')
     ap.add_argument('--only', default='hunter,tess,sky,exo')
+    ap.add_argument('--zenodo-test', metavar='TIC', help='create one unpublished Zenodo draft for a TESS find, then stop')
     a = ap.parse_args()
+    if a.zenodo_test:
+        f = rd.find_tess(a.zenodo_test)
+        if not f or not os.getenv('ZENODO_TOKEN'):
+            raise SystemExit('unknown TIC or ZENODO_TOKEN missing')
+        LIVE['drafts'] = True
+        html_btn = zenodo_button('tess', f, rd.as_text(f'{f["name"]}: new variable star', rd.vsx_fields(f),
+                                                         rd.vsx_checklist(), 'vsx'))
+        if '/uploads/' not in html_btn:
+            raise SystemExit('Zenodo draft NOT created (see warning above)')
+        print('OK:', html_btn.split('href="')[1].split('"')[0])
+        return
     only = set(a.only.split(','))
     LIVE['drafts'] = not a.dry_run and bool(os.getenv('RESEND_API_KEY') and os.getenv('NOTIFY_TO'))
     state = json.load(open(a.state)) if os.path.exists(a.state) else {}
