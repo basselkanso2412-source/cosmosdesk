@@ -3513,17 +3513,20 @@ function renderSkyLive() {
   const now = new Date(), P = palomarState(now), f = skyMap.feed;
   const dt = P.next - now, hh = Math.floor(dt / 3.6e6), mm = Math.round((dt % 3.6e6) / 6e4);
   const pal = now.toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit' });
+  const bey = now.toLocaleTimeString('en-GB', { timeZone: 'Asia/Beirut', hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const lastH = f && f.latest_mjd ? (Date.now() / 864e5 + 40587 - f.latest_mjd) * 24 : null;
   el.innerHTML = `
     <span class="sky-live-badge"><span class="exo-live-dot"></span> LIVE</span>
+    <span>Beirut <b>${bey}</b></span>
     <span>UTC <b>${now.toISOString().slice(11, 19)}</b></span>
     <span>Palomar <b>${pal}</b></span>
     <span class="${P.night ? 'on' : 'off'}">ZTF ${P.night ? '<b>observing now</b>' : 'in daylight'} ·
       ${P.night ? 'dawn' : 'night begins'} in ${hh} h ${mm} min</span>
     <span>Newest alert <b>${lastH == null ? '…' : agoText(lastH)}</b>${!P.night && lastH != null ? ' (end of last night)' : ''}</span>
-    <span>Feed checked ${skyMap.feedChecked ? agoText((Date.now() - skyMap.feedChecked) / 3.6e6) : '…'}</span>`;
+    <span>Feed checked ${skyMap.feedChecked ? agoText((Date.now() - skyMap.feedChecked) / 3.6e6) : '…'}</span>
+    ${skyMap.multi ? `<span>24/7 network: <b>${skyMap.multiLive}</b> of ${skyMap.multiTotal} other sources live</span>` : ''}`;
   const fs = document.getElementById('sky-fs-live');
-  if (fs) fs.textContent = `UTC ${now.toISOString().slice(11, 19)} · ZTF ${P.night ? 'observing now' : 'in daylight'} · newest alert ${lastH == null ? '…' : agoText(lastH)}`;
+  if (fs) fs.textContent = `Beirut ${bey} · UTC ${now.toISOString().slice(11, 19)} · ZTF ${P.night ? 'observing now' : 'in daylight'} · newest alert ${lastH == null ? '…' : agoText(lastH)}`;
 }
 
 async function pollSkyFeed() {
@@ -3598,4 +3601,78 @@ function startSkyLive() {
   pollSkyFeed();
   setInterval(pollSkyFeed, 90000);                  // newest alerts
   setInterval(refreshSkyScan, 600000);              // the robots' ranked list
+  pollMulti();
+  setInterval(pollMulti, 120000);                   // TESS, GCN, LVK, Sun, NEOs
+  document.getElementById('obs-grid').addEventListener('click', e => {
+    const b = e.target.closest('[data-ra]'); if (!b) return;
+    e.preventDefault();
+    skyMap.userPaused = true; setSkyTour(false);
+    skyFly(parseFloat(b.dataset.ra), parseFloat(b.dataset.dec), 2, b.dataset.title, b.dataset.detail);
+    document.querySelector('.sky-window').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+}
+
+
+// ── 24/7 network: TESS, NASA GCN, LIGO-Virgo-KAGRA, NOAA SWPC, JPL ──────────
+const OBS_ICON = { tess: '🛰️', gcn: '💥', lvk: '🌊', sun: '☀️', neo: '☄️' };
+const OBS_COLOR = { tess: '#38bdf8', gcn: '#f472b6', lvk: '#a78bfa', sun: '#fbbf24', neo: '#fb923c' };
+
+function skyFly(ra, dec, fov, title, detail) {
+  const al = skyMap.aladin; if (!al) return;
+  if (al.animateToRaDec) { al.setFoV(Math.max(fov * 4, 8)); al.animateToRaDec(ra, dec, 2.5); setTimeout(() => al.setFoV(fov), 2700); }
+  else { al.gotoRaDec(ra, dec); al.setFoV(fov); }
+  setHud(title, detail);
+}
+
+async function pollMulti() {
+  let d;
+  try { d = await (await fetch('/api/live/all')).json(); } catch { return; }
+  const now = Date.now(), S = d.sources || {};
+  const fresh = src => src.ok && src.latest_utc && (now - Date.parse(src.latest_utc)) < 36 * 3.6e6;
+  skyMap.multi = d; skyMap.multiTotal = Object.keys(S).length;
+  skyMap.multiLive = Object.values(S).filter(fresh).length;
+  // markers for items that have sky positions (TESS TOIs, NEO candidates, GCN events with positions)
+  if (skyMap.aladin && window.A) {
+    skyMap.obsLayers = skyMap.obsLayers || {};
+    for (const [k, src] of Object.entries(S)) {
+      const pos = (src.items || []).filter(i => i.ra != null && i.dec != null);
+      if (!pos.length) continue;
+      if (!skyMap.obsLayers[k]) {
+        skyMap.obsLayers[k] = A.catalog({ name: src.observatory || k, color: OBS_COLOR[k], sourceSize: 11, shape: 'triangle' });
+        skyMap.aladin.addCatalog(skyMap.obsLayers[k]);
+      }
+      skyMap.obsLayers[k].removeAll && skyMap.obsLayers[k].removeAll();
+      skyMap.obsLayers[k].addSources(pos.map(i => A.marker(i.ra, i.dec, { popupTitle: i.title, popupDesc: escHtml(i.detail || '') })));
+    }
+  }
+  // brand-new positioned items join the tour queue
+  const seen = skyMap.multiSeen;
+  const all = Object.entries(S).flatMap(([k, src]) => (src.items || []).map(i => ({ ...i, src: k })));
+  skyMap.multiSeen = new Set(all.map(i => i.src + ':' + i.id));
+  if (seen) all.filter(i => !seen.has(i.src + ':' + i.id) && i.ra != null).forEach(i =>
+    (skyMap.newQueue = skyMap.newQueue || []).push({ oid: i.title, cls: i.src.toUpperCase(), prob: 1, ndet: 1,
+      lastmjd: Date.parse(i.time_utc) / 864e5 + 40587, ra: i.ra, dec: i.dec, alerce_url: i.url, isNew: true }));
+
+  document.getElementById('obs-grid').innerHTML = Object.entries(S).map(([k, src]) => {
+    const live = fresh(src);
+    const ageH = src.latest_utc ? (now - Date.parse(src.latest_utc)) / 3.6e6 : null;
+    const items = (src.items || []).slice(0, 3).map(i => {
+      const pos = i.ra != null ? ` data-ra="${i.ra}" data-dec="${i.dec}" data-title="${escHtml(i.title)}" data-detail="${escHtml((i.detail || '') + ' · ' + (src.observatory || ''))}"` : '';
+      return `<a class="obs-item" href="${escHtml(i.url || '#')}" target="_blank" rel="noopener"${pos}>
+        <b>${escHtml(i.title)}</b>${i.detail ? `<span>${escHtml(i.detail)}</span>` : ''}
+        <em>${i.time_utc ? agoText((now - Date.parse(i.time_utc)) / 3.6e6) : ''}${pos ? ' · 🎯 show on sky' : ''}</em></a>`;
+    }).join('');
+    return `<div class="obs-card ${live ? 'live' : src.ok ? 'quiet' : 'down'}" style="--obs:${OBS_COLOR[k]}">
+      <div class="obs-top"><span class="obs-ico">${OBS_ICON[k] || '•'}</span>
+        <div><div class="obs-name">${escHtml(src.observatory || src.name || k)}</div>
+        <div class="obs-mode">${escHtml(src.mode || '')}</div></div>
+        <span class="obs-light" title="${live ? 'new data in the last 36 h' : src.ok ? 'reachable, nothing new recently' : 'unreachable'}"></span></div>
+      <div class="obs-status">${src.ok ? escHtml(src.status || '') : `<span class="exo-warn">Unreachable (${escHtml(src.error || '')})</span>`}
+        ${src.stale ? ' <small>(showing last good data)</small>' : ''}</div>
+      <div class="obs-latest">${ageH != null ? 'Latest: ' + agoText(ageH) : ''}</div>
+      ${items}
+      ${src.note ? `<div class="obs-note">${escHtml(src.note)}</div>` : ''}
+    </div>`;
+  }).join('');
+  renderSkyLive();
 }

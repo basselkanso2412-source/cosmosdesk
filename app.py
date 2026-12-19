@@ -14,6 +14,7 @@ from exoplanet_scan import get_scan, GALLERY as EXO_GALLERY
 from sky_scan import get_sky_scan, what_is, live_feed
 import html as _html
 import registry_drafts as rd
+from live_sources import live_all
 
 app = Flask(__name__)
 
@@ -202,6 +203,14 @@ def sky_live():
         return jsonify({'error': 'ALeRCE unreachable: ' + type(e).__name__}), 502
     resp = jsonify(data)
     resp.headers['Cache-Control'] = 'public, max-age=30, s-maxage=60, stale-while-revalidate=120'
+    return resp
+
+
+@app.route('/api/live/all')
+def live_all_route():
+    """24/7 live sources: TESS, NASA GCN, LIGO-Virgo-KAGRA, NOAA SWPC, JPL Scout/CNEOS."""
+    resp = jsonify(live_all())
+    resp.headers['Cache-Control'] = 'public, max-age=60, s-maxage=120, stale-while-revalidate=600'
     return resp
 
 
