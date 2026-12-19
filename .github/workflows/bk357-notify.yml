@@ -1,9 +1,12 @@
-name: BK357 sky alerts
+name: BK357 sky alerts   # all three robot teams: Discoveries, Sky Scanner, Astro Robots
 
 on:
   schedule:
     - cron: '17 */3 * * *'      # every 3 hours (UTC)
   workflow_dispatch: {}          # run manually from the Actions tab
+  workflow_run:                  # alert right after the TESS robots publish new finds
+    workflows: ["BK357 TESS robots"]
+    types: [completed]
 
 concurrency:
   group: bk357-notify
@@ -15,12 +18,14 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: master            # newest finds, including ones the TESS robots just committed
 
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
-      - run: pip install requests
+      - run: pip install requests astropy
 
       # Remember which objects were already emailed (latest saved state)
       - name: Restore alert state

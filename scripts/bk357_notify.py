@@ -1,51 +1,169 @@
 """
-BK357 alert notifier — emails you when the Sky Scanner flags something exceptional.
+BK357 alert notifier — one email when any of the three robot teams flags something for you.
 
-Runs on a schedule (GitHub Actions). It does NOT submit anything to TNS or VSX:
-the objects come from ZTF, whose pipeline already reports its discoveries to TNS,
-and official reports must be based on your own observations and a human decision.
-Each email includes a ready-to-review summary for that decision.
+Sources
+  1. BK357 Discoveries (tess_robots → data/tess_discoveries.json): eclipsing binaries the BK357
+     robots found in raw TESS data that no catalogue lists. These are YOUR finds; VSX is the
+     registry for new variable stars, so each alert carries a complete VSX submission DRAFT
+     (attached as a .txt) for you to review and submit yourself.
+  2. Sky Scanner (sky_scan.py): exceptional ZTF transients (TDE/SLSN/microlensing ≥70 %, newborn
+     bright supernovae, bright novae), VSX-clean, not classified on TNS, seen on >1 night.
+     Discovery credit belongs to ZTF, so no registry draft: a TNS report needs your own data.
+  3. BK357 Astro Robots (exoplanet_scan.py): newly confirmed habitable-zone planets (tier A/B) and
+     the newest tier-A/B habitable-zone TESS candidates. News alerts: these are NASA/TESS discoveries.
 
-Alert criteria (all must hold):
-  • the scan finished this object's details (not pending)
-  • VSX was checked and found no known variable within 5″
-  • not already classified on TNS (if TNS is connected)
-  • and at least one "exceptional" condition:
-      - rare class (TDE, SLSN, Microlensing) with classifier probability ≥ 0.70
-      - supernova candidate first seen ≤ 2 days ago, still brightening, peak ≤ 18.5 mag
-      - nova / CV candidate brighter than mag 16 (amateur-telescope target)
-  • never emailed before (state kept in bk357_notified.json)
+Nothing is ever submitted anywhere automatically. Each object is emailed once (state file).
 
-Env: RESEND_API_KEY, NOTIFY_TO   (optional: TNS_ID, TNS_NAME, TNS_TYPE, NOTIFY_FROM)
-Usage: python scripts/bk357_notify.py [--dry-run] [--state bk357_notified.json]
+Env: RESEND_API_KEY, NOTIFY_TO   (optional: TNS_ID, TNS_NAME, TNS_TYPE, NOTIFY_FROM, DISCOVERER)
+Usage: python scripts/bk357_notify.py [--dry-run] [--state bk357_notified.json] [--only tess,sky,exo]
 """
 
 import argparse
+import base64
 import html
 import json
+import math
 import os
 import sys
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
 import requests                     # noqa: E402
-from sky_scan import run_scan       # noqa: E402
 
+SITE = 'https://cosmosdesk.vercel.app'
 RARE = {'TDE', 'SLSN', 'Microlensing'}
+E = html.escape
 
 
-def exceptional(o):
-    """Return the reason this object deserves an email, or None."""
-    if o.get('pending'):
+# ═══ 1. BK357 Discoveries → VSX drafts ══════════════════════════════════════
+
+def sexagesimal(ra, dec):
+    h = ra / 15
+    rh, rm = int(h), int((h * 60) % 60)
+    rs = (h * 3600) % 60
+    sgn = '-' if dec < 0 else '+'
+    d = abs(dec)
+    dd, dm = int(d), int((d * 60) % 60)
+    ds = (d * 3600) % 60
+    return f'{rh:02d} {rm:02d} {rs:05.2f}', f'{sgn}{dd:02d} {dm:02d} {ds:04.1f}'
+
+
+def constellation(ra, dec):
+    try:
+        from astropy.coordinates import SkyCoord, get_constellation
+        import astropy.units as u
+        return get_constellation(SkyCoord(ra * u.deg, dec * u.deg), short_name=True)
+    except Exception:
+        return 'TO FILL (look up from coordinates)'
+
+
+def vsx_type(kind):
+    k = (kind or '').lower()
+    if 'eclipsing' in k:
+        return 'EA (detached eclipsing binary, Algol type; confirm against the light-curve shape)'
+    if 'complex periodic' in k:
+        return ('TO DECIDE: VSX has no type for complex periodic variables. Options are ROT (rotational) or VAR; '
+                'say "complex periodic variable (scallop-shell)" in the remarks')
+    return 'TO FILL (choose from the VSX variability types)'
+
+
+def vsx_draft(f):
+    ra_s, dec_s = sexagesimal(f['ra'], f['dec'])
+    tmax = f.get('tmag')
+    dmin1 = -2.5 * math.log10(1 - f['depth_pct'] / 100) if f.get('depth_pct') else None
+    dmin2 = -2.5 * math.log10(1 - f['secondary_pct'] / 100) if f.get('secondary_pct') else None
+    epoch = f.get('epoch_bjd')
+    sectors = ', '.join(map(str, f.get('sectors') or [])) or 'see figures'
+    disc = os.getenv('DISCOVERER', 'BK357 / CosmosDesk (write your name exactly as it should appear)')
+    lines = [
+        'AAVSO VSX: NEW VARIABLE STAR SUBMISSION (DRAFT, NOT SUBMITTED)',
+        '=' * 64,
+        'Review every field, then submit yourself at https://www.aavso.org/vsx/ (requires an AAVSO account).',
+        '',
+        f'Name ............... {f["name"]}' + (f'  (also {", ".join(f["other_ids"])})' if f.get('other_ids') else ''),
+        f'RA (J2000) ......... {ra_s}   ({f["ra"]:.5f} deg)',
+        f'Dec (J2000) ........ {dec_s}   ({f["dec"]:+.5f} deg)',
+        f'Constellation ...... {constellation(f["ra"], f["dec"])}',
+        f'Variability type ... {vsx_type(f.get("kind"))}',
+        f'Magnitude max ...... {tmax:.2f} TESS (T)' if tmax else 'Magnitude max ...... TO FILL',
+        f'Magnitude min I .... {tmax + dmin1:.2f} TESS (primary eclipse {f["depth_pct"]}% deep)' if (tmax and dmin1) else 'Magnitude min I .... TO FILL',
+        f'Magnitude min II ... {tmax + dmin2:.2f} TESS (secondary {f["secondary_pct"]}% deep at phase {f.get("secondary_phase")})' if (tmax and dmin2) else 'Magnitude min II ... TO FILL',
+        f'Period ............. {f["period_d"]} d',
+        (f'Epoch (min I) ...... {epoch} BJD(TDB)' if epoch
+         else 'Epoch .............. TO MEASURE: BJD of the deepest dip (rotation phase reference)' if 'complex periodic' in (f.get('kind') or '').lower()
+         else 'Epoch (min I) ...... TO MEASURE: BJD of a primary minimum from the TESS light curve'),
+        (f'Eclipse duration ... {f["eclipse_duration_pct"]} % of period' if f.get('eclipse_duration_pct')
+         else 'Eclipse duration ... not applicable (no eclipses)' if 'complex periodic' in (f.get('kind') or '').lower()
+         else 'Eclipse duration ... TO MEASURE (% of period) from the folded light curve'),
+        'Spectral type ...... cool dwarf per TIC (Teff < 4500 K); give a published type if one exists',
+        f'Distance ........... {f.get("distance_pc")} pc (Gaia DR3)' if f.get('distance_pc') else 'Distance ........... —',
+        f'Discoverer ......... {disc}',
+        '',
+        'Remarks (suggested):',
+        f'  {f.get("summary", "")}',
+        f'  Pixel-level check: {f.get("pixel_check", "")}',
+        f'  Catalogue check: {f.get("catalogues", "")}',
+        f'  Data: NASA TESS 2-min SPOC light curves (MAST), sectors {sectors}.',
+        '',
+        'Figures to attach (light curve and pixel check):',
+        *[f'  {SITE}{p}' for p in f.get('images', [])],
+        '',
+        'Before submitting:',
+        '  [ ] Search VSX again at these coordinates (radius 30") in case it was added since the robots checked.',
+        '  [ ] Check SIMBAD for an existing variable designation or spectral type.',
+        '  [ ] Confirm the period from all sectors (not half or double the true period).',
+        '  [ ] Fill every TO FILL / TO MEASURE field.',
+    ]
+    return '\n'.join(lines)
+
+
+def tess_items(state):
+    path = os.path.join(ROOT, 'data', 'tess_discoveries.json')
+    if not os.path.exists(path):
+        return []
+    finds = json.load(open(path, encoding='utf-8')).get('finds', [])
+    out = []
+    for f in finds:
+        key = f'tess:{f["tic"]}'
+        if f.get('status') in ('robot_candidate', 'checked') and key not in state:
+            out.append((key, f))
+    return out
+
+
+def tess_card(f):
+    imgs = ''.join(f'<img src="{SITE}{E(p)}" width="290" style="margin:0 6px 6px 0;border-radius:6px">'
+                   for p in f.get('images', [])[:2])
+    ready = 'Ready for VSX: review the attached draft' if f.get('status') == 'checked' \
+        else 'Robot candidate: needs your check first'
+    return f"""
+    <div style="border:1px solid #4ade80;border-radius:10px;padding:16px;margin:0 0 18px;background:#06140c">
+      <div style="font:700 18px monospace;color:#e8edf5">{E(f['name'])}{' · ' + E(f['nickname']) if f.get('nickname') else ''}</div>
+      <div style="color:#4ade80;font-weight:600;margin:4px 0 8px">🌟 {E(f.get('kind', ''))}: {E(ready)}</div>
+      <p style="color:#c8d1e6;margin:0 0 10px">{E(f.get('summary', ''))}</p>
+      {imgs}
+      <table style="color:#9ba8c8;font-size:13px">
+        <tr><td>Period</td><td style="color:#e8edf5">{f['period_d']} d · primary {f.get('depth_pct')}% · secondary {f.get('secondary_pct')}%</td></tr>
+        <tr><td>Position</td><td style="color:#e8edf5">RA {f['ra']:.5f}° · Dec {f['dec']:+.5f}° · T = {f.get('tmag')}</td></tr>
+        <tr><td>Pixel check</td><td style="color:#e8edf5">{E(f.get('pixel_check', ''))}</td></tr>
+        <tr><td>Catalogues</td><td style="color:#e8edf5">{E(f.get('catalogues', ''))}</td></tr>
+      </table>
+      <p style="color:#9ba8c8;font-size:13px;margin:8px 0 0">📎 VSX submission draft attached:
+         <b>VSX_draft_TIC{f['tic']}.txt</b> · <a href="{SITE}/" style="color:#00d4ff">BK357 Discoveries tab</a></p>
+    </div>"""
+
+
+# ═══ 2. Sky Scanner (ZTF) ═══════════════════════════════════════════════════
+
+def sky_reason(o):
+    if o.get('pending') or o.get('moving') or o.get('one_night'):
         return None
-    if o.get('moving') or o.get('one_night'):
-        return None                                   # likely / possibly an asteroid: wait for a second night
     v = o.get('vsx') or {}
     if not v.get('checked') or v.get('match'):
         return None
     t = o.get('tns')
     if t and t.get('match') and t.get('type'):
-        return None                                   # already classified by professionals
+        return None
     if o['cls'] in RARE and o['prob'] >= 0.70:
         return f'Rare class {o["cls"]} at {o["prob"]:.0%} classifier confidence'
     if (o['cls'] == 'SN' and o['age_days'] <= 2 and (o.get('trend_mag_per_day') or 0) < -0.05
@@ -56,62 +174,145 @@ def exceptional(o):
     return None
 
 
-def card_html(o, reason):
-    e = html.escape
+def sky_items(state):
+    from sky_scan import run_scan
+    scan = run_scan(budget_s=240)
+    print(f'sky: {scan["generated_utc"]}: {len(scan["objects"])} objects, errors {scan["errors"]}')
+    out = []
+    for o in scan['objects']:
+        r = sky_reason(o)
+        key = f'sky:{o["oid"]}'
+        seen = key in state or o['oid'] in state          # bare oids = state from the first version
+        if r and not seen:
+            out.append((key, (o, r)))
+    return out
+
+
+def sky_card(o, reason):
     st = o.get('stamps') or {}
-    imgs = ''.join(f'<td style="padding:2px"><img src="{e(st[k])}" width="150" height="150" alt="{k}"><br>'
+    imgs = ''.join(f'<td style="padding:2px"><img src="{E(st[k])}" width="140" height="140" alt="{k}"><br>'
                    f'<small style="color:#9ba8c8">{lab}</small></td>'
-                   for k, lab in (('science', 'new image'), ('template', 'reference'), ('difference', 'difference'))
-                   if k in st)
+                   for k, lab in (('science', 'new'), ('template', 'reference'), ('difference', 'difference')) if k in st)
     t = o.get('tns')
-    tns_line = ('TNS: not connected. Check manually before doing anything' if t is None
-                else f'TNS: {e(t["name"])} (reported, unclassified)' if t.get('match')
-                else 'TNS: not in the registry at scan time')
+    reg = ('TNS not connected: check manually' if t is None else
+           f'TNS: {E(t["name"])} (reported, unclassified)' if t.get('match') else 'TNS: not in the registry at scan time')
     return f"""
     <div style="border:1px solid #2a3f7a;border-radius:10px;padding:16px;margin:0 0 18px;background:#060e20">
-      <div style="font:700 18px monospace;color:#e8edf5">{e(o['oid'])} · {e(o['cls'])} {o['prob']:.0%}</div>
-      <div style="color:#4ade80;font-weight:600;margin:4px 0 10px">★ {e(reason)}</div>
+      <div style="font:700 17px monospace;color:#e8edf5">{E(o['oid'])} · {E(o['cls'])} {o['prob']:.0%}</div>
+      <div style="color:#00d4ff;font-weight:600;margin:4px 0 8px">🛰️ {E(reason)}</div>
       <table style="border-collapse:collapse"><tr>{imgs}</tr></table>
-      <table style="color:#9ba8c8;font-size:13px;margin-top:10px">
-        <tr><td>Position (J2000)</td><td style="color:#e8edf5">RA {o['ra']:.5f}° · Dec {o['dec']:+.5f}°</td></tr>
-        <tr><td>First detected</td><td style="color:#e8edf5">{o['age_days']:.2f} days ago (MJD {o['firstmjd']:.4f})</td></tr>
-        <tr><td>Brightness</td><td style="color:#e8edf5">peak {o.get('peak_mag', '—')} {o.get('peak_band', '')} · latest {o.get('last_mag', '—')} {o.get('last_band', '')}</td></tr>
-        <tr><td>Trend</td><td style="color:#e8edf5">{o.get('trend_mag_per_day', '—')} mag/day (negative = brightening)</td></tr>
-        <tr><td>VSX</td><td style="color:#e8edf5">no known variable within 5″</td></tr>
-        <tr><td>Registry</td><td style="color:#e8edf5">{tns_line}</td></tr>
-        <tr><td>Discovery data</td><td style="color:#e8edf5">ZTF (Palomar 48-inch) via ALeRCE. Discovery credit belongs to ZTF</td></tr>
-      </table>
-      <p style="margin:10px 0 0">
-        <a href="{e(o['alerce_url'])}" style="color:#00d4ff">ALeRCE page</a> ·
-        <a href="{e(o['tns_search_url'])}" style="color:#00d4ff">TNS cone search</a> ·
-        <a href="https://cosmosdesk.vercel.app/" style="color:#00d4ff">CosmosDesk Sky Scanner</a></p>
+      <p style="color:#9ba8c8;font-size:13px;margin:8px 0 0">RA {o['ra']:.5f}° · Dec {o['dec']:+.5f}° · first seen
+        {o['age_days']:.1f} d ago · peak {o.get('peak_mag', '—')} mag · VSX clean · {reg}<br>
+        Discovery: ZTF (Palomar). To report anything yourself you need your own follow-up
+        (a classification spectrum for TNS, or photometry for AAVSO).
+        <a href="{E(o['alerce_url'])}" style="color:#00d4ff">ALeRCE</a> ·
+        <a href="{E(o['tns_search_url'])}" style="color:#00d4ff">TNS search</a></p>
     </div>"""
 
 
-def email_html(items, scan):
-    cards = ''.join(card_html(o, r) for o, r in items)
+# ═══ 3. BK357 Astro Robots (habitable-zone worlds) ══════════════════════════
+
+def exo_items(state):
+    from exoplanet_scan import run_scan as exo_scan
+    d = exo_scan()
+    print(f'exo: {d["generated_utc"]}: {len(d["confirmed"])} HZ confirmed, {len(d["candidates"])} HZ candidates')
+    picks = [p for p in d['new_confirmed'] if p['tier'] in ('A', 'B')] + \
+            [p for p in d['new_candidates'] if p['tier'] in ('A', 'B')]
+    return [(f'exo:{p["name"]}', p) for p in picks if f'exo:{p["name"]}' not in state]
+
+
+def exo_card(p):
+    cand = p['kind'] == 'candidate'
+    head = f"{'UNCONFIRMED TESS candidate' if cand else 'Newly confirmed planet'} · tier {p['tier']} · {p['zone']} habitable zone"
+    when = f"flagged by TESS {p.get('toi_created')}" if cand else f"discovered {p.get('disc_year')} ({p.get('disc_method')})"
+    return f"""
+    <div style="border:1px solid #a855f7;border-radius:10px;padding:16px;margin:0 0 18px;background:#110a1f">
+      <div style="font:700 17px monospace;color:#e8edf5">{E(p['name'])}</div>
+      <div style="color:#d8b4fe;font-weight:600;margin:4px 0 8px">🪐 {E(head)}</div>
+      <p style="color:#9ba8c8;font-size:13px;margin:0">Radius {p.get('radius')} R⊕ ({E(p['size_class'])}) ·
+        starlight {p.get('insol')}× Earth's · T<sub>eq</sub> {p.get('teq_a03')} K · ESI {p.get('esi')} ·
+        {p.get('dist_ly')} ly · {E(when)}<br>
+        {'<i>' + E(p['caveats'][0]) + '</i><br>' if p.get('caveats') else ''}
+        <a href="{E(p.get('archive_url') or SITE)}" style="color:#00d4ff">{'ExoFOP' if cand else 'NASA Exoplanet Archive'}</a> ·
+        <a href="{SITE}/" style="color:#00d4ff">BK357 Astro Robots tab</a></p>
+    </div>"""
+
+
+# ═══ Email packs: one per registry ═══════════════════════════════════════
+
+def tns_draft(o):
+    """TNS classification-report draft. Discovery belongs to ZTF; a classification report is what TNS
+    accepts from you, and it requires your own classification spectrum."""
+    t = o.get('tns') or {}
+    return '\n'.join([
+        'IAU TRANSIENT NAME SERVER: CLASSIFICATION REPORT (DRAFT, NOT SUBMITTED)',
+        '=' * 66,
+        'Submit only after you have your own spectrum: https://www.wis-tns.org (Report → Classification)',
+        '',
+        f'TNS object name ...... {t.get("name") or "TO FILL: find it with a cone search at the position below"}',
+        f'Survey internal name . {o["oid"]} (ZTF, discovery credit belongs to ZTF)',
+        f'RA / Dec (J2000) ..... {o["ra"]:.6f}  {o["dec"]:+.6f} deg',
+        f'ML suggestion ........ {o["cls"]} ({o["prob"]:.0%}, ALeRCE {o.get("classifier")}): NOT a classification',
+        'Classification ....... TO FILL from YOUR spectrum (e.g. SN Ia, SN II, TDE-H, SLSN-I, Nova)',
+        'Redshift ............. TO FILL (from your spectrum or a host-galaxy catalogue)',
+        'Classifying group .... TO FILL (your name / BK357)',
+        'Spectrum file ........ TO ATTACH (ASCII: wavelength [Å], flux)',
+        'Obs. date, telescope, instrument, exposure ... TO FILL',
+        '',
+        f'Light curve so far: peak {o.get("peak_mag")} {o.get("peak_band", "")} mag, latest {o.get("last_mag")} '
+        f'{o.get("last_band", "")}, trend {o.get("trend_mag_per_day")} mag/day, {o["ndet"]} ZTF detections.',
+        f'ALeRCE: {o["alerce_url"]}',
+        f'TNS cone search: {o["tns_search_url"]}',
+    ])
+
+
+def shell(title, kicker, color, sections, footer):
     return f"""<div style="background:#030712;color:#e8edf5;font-family:Segoe UI,Arial,sans-serif;padding:24px">
-      <div style="font:700 12px monospace;letter-spacing:.14em;color:#4ade80">BK357 SKY SCANNER · ALERT</div>
-      <h2 style="margin:6px 0 4px">{len(items)} exceptional object{'s' if len(items) > 1 else ''} in tonight's alerts</h2>
-      <p style="color:#9ba8c8;margin:0 0 18px">Scan {html.escape(scan['generated_utc'])} · {len(scan['objects'])} objects triaged ·
-         criteria: rare class ≥70%, newborn bright supernova, or nova brighter than mag 16, not a known VSX variable.</p>
-      {cards}
-      <div style="border-left:3px solid #fbbf24;padding:10px 14px;background:#0c1530;color:#9ba8c8;font-size:13px">
-        <b style="color:#fbbf24">Before claiming anything:</b> these are machine classifications of ZTF detections.
-        Only a spectrum confirms an object's nature. Reporting to TNS or AAVSO VSX should be based on <i>your own</i>
-        observations (follow-up photometry or a classification spectrum), submitted by you after review.
-        BK357 never submits reports automatically.</div>
-    </div>"""
+      <div style="font:700 12px monospace;letter-spacing:.14em;color:{color}">{kicker}</div>
+      <h2 style="margin:6px 0 14px">{E(title)}</h2>{sections}
+      <div style="border-left:3px solid #fbbf24;padding:10px 14px;background:#0c1530;color:#9ba8c8;font-size:13px;margin-top:10px">
+        {footer}</div></div>"""
 
 
-def send(subject, body_html):
-    key, to = os.getenv('RESEND_API_KEY'), os.getenv('NOTIFY_TO')
-    if not (key and to):
-        raise SystemExit('RESEND_API_KEY and NOTIFY_TO must be set (or use --dry-run)')
-    r = requests.post('https://api.resend.com/emails', timeout=30,
-                      headers={'Authorization': f'Bearer {key}', 'Content-Type': 'application/json'},
-                      json={'from': os.getenv('NOTIFY_FROM', 'BK357 Scanner <onboarding@resend.dev>'),
-                            'to': [to], 'subject': subject, 'html': body_html})
+def vsx_pack(tess):
+    n = len(tess)
+    title = f'{n} new variable star{"s" if n > 1 else ""} found by the BK357 robots'
+    body = shell(title, 'BK357 · VSX SUBMISSION PACK', '#4ade80', ''.join(tess_card(f) for _, f in tess),
+                 '<b style="color:#fbbf24">Not submitted.</b> One draft per star is attached. Check every field, '
+                 'finish the checklist, then submit each at aavso.org/vsx from your AAVSO account, as the discoverer.')
+    att = [{'filename': f'VSX_draft_TIC{f["tic"]}.txt',
+            'content': base64.b64encode(vsx_draft(f).encode('utf-8')).decode()} for _, f in tess]
+    return f'BK357 → VSX: {title}', body, att
+
+
+def tns_pack(sky):
+    n = len(sky)
+    title = f'{n} transient{"s" if n > 1 else ""} for TNS follow-up'
+    body = shell(title, 'BK357 · TNS PACK', '#00d4ff', ''.join(sky_card(o, r) for _, (o, r) in sky),
+                 '<b style="color:#fbbf24">Not submitted.</b> These were discovered by ZTF. What TNS accepts from you is a '
+                 '<i>classification report</i> backed by your own spectrum. A draft per object is attached, '
+                 'with the fields to fill once you have one.')
+    att = [{'filename': f'TNS_classification_draft_{o["oid"]}.txt',
+            'content': base64.b64encode(tns_draft(o).encode('utf-8')).decode()} for _, (o, r) in sky]
+    return f'BK357 → TNS: {title}', body, att
+
+
+def exo_news(exo):
+    n = len(exo)
+    title = f'{n} new habitable-zone world{"s" if n > 1 else ""} on the robots\' radar'
+    body = shell(title, 'BK357 ASTRO ROBOTS · NEWS', '#d8b4fe', ''.join(exo_card(p) for _, p in exo),
+                 'These are NASA/TESS discoveries, so there is nothing to submit. "Habitable zone" means the right '
+                 'starlight for liquid water if the planet has a suitable atmosphere. It is not evidence of life.')
+    return f'BK357 Astro Robots: {title}', body, []
+
+
+def send(subject, body, attachments):
+    r = requests.post('https://api.resend.com/emails', timeout=60,
+                      headers={'Authorization': f'Bearer {os.environ["RESEND_API_KEY"]}',
+                               'Content-Type': 'application/json'},
+                      json={'from': os.getenv('NOTIFY_FROM', 'BK357 Robots <onboarding@resend.dev>'),
+                            'to': [os.environ['NOTIFY_TO']], 'subject': subject, 'html': body,
+                            **({'attachments': attachments} if attachments else {})})
     if r.status_code >= 300:
         raise SystemExit(f'Resend error {r.status_code}: {r.text[:300]}')
     return r.json().get('id')
@@ -120,47 +321,46 @@ def send(subject, body_html):
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
     ap = argparse.ArgumentParser()
-    ap.add_argument('--dry-run', action='store_true', help='print/save the email instead of sending')
+    ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--state', default='bk357_notified.json')
-    ap.add_argument('--force-sample', action='store_true',
-                    help='dry-run only: include the top object even if it fails the criteria (to preview the layout)')
+    ap.add_argument('--only', default='tess,sky,exo')
     a = ap.parse_args()
-
+    only = set(a.only.split(','))
     state = json.load(open(a.state)) if os.path.exists(a.state) else {}
-    scan = run_scan(budget_s=240)                  # no web time limit here: let every object finish
-    print(f'scan {scan["generated_utc"]}: {len(scan["objects"])} objects, errors {scan["errors"]}')
 
-    items = []
-    for o in scan['objects']:
-        reason = exceptional(o)
-        print(f'  {o["oid"]:14s} {o["cls"]:12s} p={o["prob"]:.2f} score={o["score"]:.1f} → {reason or "-"}'
-              f'{"  (already emailed)" if o["oid"] in state else ""}')
-        if reason and o['oid'] not in state:
-            items.append((o, reason))
-    if a.dry_run and a.force_sample and not items and scan['objects']:
-        items = [(scan['objects'][0], 'SAMPLE PREVIEW: did not meet alert criteria')]
+    def safe(name, fn):
+        try:
+            return fn(state) if name in only else []
+        except Exception as e:                       # one broken source must not silence the others
+            print(f'::warning::{name} source failed: {type(e).__name__}: {e}')
+            return []
 
-    if not items:
-        print('nothing exceptional and new: no email')
+    tess, sky, exo = safe('tess', tess_items), safe('sky', sky_items), safe('exo', exo_items)
+    for label, items in (('tess', tess), ('sky', sky), ('exo', exo)):
+        print(f'{label}: {len(items)} new → {[k for k, _ in items]}')
+    packs = [(items, build) for items, build in ((tess, vsx_pack), (sky, tns_pack), (exo, exo_news)) if items]
+    if not packs:
+        print('nothing new: no email')
         return
-    subject = f'BK357 alert: {items[0][0]["oid"]} ({items[0][0]["cls"]})' + (
-        f' + {len(items) - 1} more' if len(items) > 1 else '')
-    body = email_html(items, scan)
-    if a.dry_run:
-        out = os.path.abspath('bk357_alert_preview.html')
-        open(out, 'w', encoding='utf-8').write(body)
-        print(f'DRY RUN: would send "{subject}" → preview saved to {out}')
-        return
-    if not (os.getenv('RESEND_API_KEY') and os.getenv('NOTIFY_TO')):
-        # Not configured yet: report what would have been sent, don't fail, don't mark anything as emailed
-        print(f'::warning::Email not configured (RESEND_API_KEY / NOTIFY_TO secrets). Would have sent: "{subject}"')
-        return
-    msg_id = send(subject, body)
-    now = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
-    for o, r in items:
-        state[o['oid']] = {'emailed': now, 'reason': r, 'cls': o['cls']}
-    json.dump(state, open(a.state, 'w'), indent=1)
-    print(f'sent "{subject}" (id {msg_id}); {len(items)} objects recorded')
+    configured = os.getenv('RESEND_API_KEY') and os.getenv('NOTIFY_TO')
+    for items, build in packs:                      # one email per registry, recorded separately
+        subject, body, att = build(items)
+        if a.dry_run:
+            tag = build.__name__
+            open(f'preview_{tag}.html', 'w', encoding='utf-8').write(body)
+            for x in att:
+                open(x['filename'], 'w', encoding='utf-8').write(base64.b64decode(x['content']).decode())
+            print(f'DRY RUN: "{subject}" · preview_{tag}.html · {len(att)} draft(s)')
+            continue
+        if not configured:
+            print(f'::warning::Email not configured. Would have sent: "{subject}"')
+            continue
+        msg_id = send(subject, body, att)
+        now = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+        for k, _ in items:
+            state[k] = now
+        json.dump(state, open(a.state, 'w'), indent=1)   # save after each email so a later failure can't re-send it
+        print(f'sent "{subject}" (id {msg_id}); {len(items)} items recorded')
 
 
 if __name__ == '__main__':

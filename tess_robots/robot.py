@@ -329,6 +329,8 @@ def run(sector, max_stars):
             'kind': 'Eclipsing binary candidate',
             'ra': round(c['ra'], 5), 'dec': round(c['dec'], 5), 'tmag': round(c['tmag'], 2), 'distance_pc': None,
             'period_d': round(c['P'], 5), 'depth_pct': round(c['depth'] * 100, 1),
+            # time of a primary minimum, needed for a VSX submission (TESS BTJD = BJD_TDB − 2457000)
+            'epoch_bjd': round(c['t0'] + 2457000.0, 5),
             'secondary_pct': round(c['secondary'] * 100, 1), 'secondary_phase': c['secondary_phase'],
             'sectors': [sector],
             'summary': (f"Repeated {c['depth'] * 100:.0f}%-deep eclipses every {c['P']:.3f} days in TESS Sector {sector}. "

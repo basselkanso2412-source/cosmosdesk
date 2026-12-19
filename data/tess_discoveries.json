@@ -6,13 +6,27 @@
       "tic": 436693263,
       "name": "TIC 436693263",
       "nickname": "BK357-1",
-      "other_ids": ["Gaia DR3 5861580639046056832"],
+      "other_ids": [
+        "Gaia DR3 5861580639046056832"
+      ],
       "kind": "Eclipsing binary (eclipses switched on)",
-      "ra": 193.78625, "dec": -65.53494,
-      "tmag": 11.95, "distance_pc": 113,
+      "ra": 193.78625,
+      "dec": -65.53494,
+      "tmag": 11.95,
+      "distance_pc": 113,
       "period_d": 2.878725,
-      "depth_pct": 13, "secondary_pct": 6.4, "secondary_phase": 0.192,
-      "sectors": [11, 38, 64, 65, 99, 100, 101],
+      "depth_pct": 13,
+      "secondary_pct": 6.4,
+      "secondary_phase": 0.192,
+      "sectors": [
+        11,
+        38,
+        64,
+        65,
+        99,
+        100,
+        101
+      ],
       "summary": "Two red dwarfs on an eccentric 2.88-day orbit. TESS saw no eclipses in 2019, 2021 or 2023, then 13%-deep eclipses in every sector of 2025-26. The orbit is probably being tilted by a third star, so the pair has only recently started to eclipse as seen from Earth.",
       "pixel_check": "Eclipses are on the target star (difference image, Sector 100).",
       "catalogues": "Not in VSX, Gaia DR3 eclipsing/variable tables, ASAS-SN, ATLAS, GCVS, the TESS EB catalogue or Kostov et al. 2025 (vetted list and ML target list). SIMBAD not yet checked.",
@@ -20,18 +34,34 @@
       "status_note": "Ready for VSX submission. Check SIMBAD first.",
       "found_by": "BK357 CosmosDesk robots",
       "found_utc": "2026-12-19",
-      "images": ["/static/tess/TIC436693263_eclipses_switched_on.png", "/static/tess/TIC436693263_pixel_check.png"]
+      "images": [
+        "/static/tess/TIC436693263_eclipses_switched_on.png",
+        "/static/tess/TIC436693263_pixel_check.png"
+      ],
+      "epoch_bjd": 2461085.73591,
+      "eclipse_duration_pct": 2.8,
+      "epoch_note": "Primary-minimum epoch and eclipse duration measured by BK357 from TESS 2-min SPOC data (sectors [100]); BJD(TDB) = BTJD + 2457000. Measured depth agrees with the catalogued value."
     },
     {
       "tic": 167458680,
       "name": "TIC 167458680",
-      "other_ids": ["Gaia DR3 2455991015728801792"],
+      "other_ids": [
+        "Gaia DR3 2455991015728801792"
+      ],
       "kind": "Detached eclipsing binary",
-      "ra": 17.77138, "dec": -14.08944,
-      "tmag": 11.36, "distance_pc": 99,
+      "ra": 17.77138,
+      "dec": -14.08944,
+      "tmag": 11.36,
+      "distance_pc": 99,
       "period_d": 5.4269817,
-      "depth_pct": 43, "secondary_pct": 30, "secondary_phase": 0.4999,
-      "sectors": [30, 97, 108],
+      "depth_pct": 43,
+      "secondary_pct": 30,
+      "secondary_phase": 0.4999,
+      "sectors": [
+        30,
+        97,
+        108
+      ],
       "summary": "Two cool stars eclipsing each other every 5.43 days on a circular orbit: 43% and 30% deep eclipses, timed to within a minute across 2020-2026.",
       "pixel_check": "Eclipses are on the target; no other star nearby.",
       "catalogues": "Not in VSX, Gaia DR3 eclipsing/variable tables, ASAS-SN, ATLAS, GCVS, the TESS EB catalogue or Kostov et al. 2025 (vetted list and ML target list). SIMBAD not yet checked.",
@@ -39,17 +69,29 @@
       "status_note": "Ready for VSX submission.",
       "found_by": "BK357 CosmosDesk robots",
       "found_utc": "2026-12-19",
-      "images": ["/static/tess/TIC167458680_eclipsing_binary.png", "/static/tess/TIC167458680_pixel_check.png"]
+      "images": [
+        "/static/tess/TIC167458680_eclipsing_binary.png",
+        "/static/tess/TIC167458680_pixel_check.png"
+      ],
+      "epoch_bjd": 2460959.11334,
+      "eclipse_duration_pct": 2.0,
+      "epoch_note": "Primary-minimum epoch and eclipse duration measured by BK357 from TESS 2-min SPOC data (sectors [30, 97, 108]); BJD(TDB) = BTJD + 2457000. Measured depth agrees with the catalogued value."
     },
     {
       "tic": 208351772,
       "name": "TIC 208351772",
-      "other_ids": ["Gaia DR3 5872519748904513152"],
+      "other_ids": [
+        "Gaia DR3 5872519748904513152"
+      ],
       "kind": "Eccentric eclipsing binary",
-      "ra": 208.43821, "dec": -55.73875,
-      "tmag": 13.29, "distance_pc": 104,
+      "ra": 208.43821,
+      "dec": -55.73875,
+      "tmag": 13.29,
+      "distance_pc": 104,
       "period_d": 5.0660097,
-      "depth_pct": 56, "secondary_pct": 43, "secondary_phase": 0.540,
+      "depth_pct": 56,
+      "secondary_pct": 43,
+      "secondary_phase": 0.54,
       "sectors": [],
       "summary": "Two M dwarfs on an eccentric 5.07-day orbit, 58 eclipses timed from 2019 to 2026. The secondary eclipse drifts slowly, a possible sign of apsidal motion.",
       "pixel_check": "Eclipses are on the target (crowded field, CROWDSAP 0.26).",
@@ -58,15 +100,26 @@
       "status_note": "Ready for VSX submission.",
       "found_by": "BK357 CosmosDesk robots",
       "found_utc": "2026-12-18",
-      "images": ["/static/tess/TIC208351772_eclipsing_binary.png", "/static/tess/TIC208351772_pixel_check.png"]
+      "images": [
+        "/static/tess/TIC208351772_eclipsing_binary.png",
+        "/static/tess/TIC208351772_pixel_check.png"
+      ],
+      "epoch_bjd": 2461085.51645,
+      "eclipse_duration_pct": 1.8,
+      "epoch_note": "Primary-minimum epoch and eclipse duration measured by BK357 from TESS 2-min SPOC data (sectors [100]); BJD(TDB) = BTJD + 2457000. Measured depth agrees with the catalogued value."
     },
     {
       "tic": 144289734,
       "name": "TIC 144289734",
-      "other_ids": ["SCR J1237-4021", "Gaia DR3 6147044433411060224"],
+      "other_ids": [
+        "SCR J1237-4021",
+        "Gaia DR3 6147044433411060224"
+      ],
       "kind": "Candidate complex periodic variable (CPV)",
-      "ra": 189.30162, "dec": -40.36339,
-      "tmag": 11.17, "distance_pc": 63.6,
+      "ra": 189.30162,
+      "dec": -40.36339,
+      "tmag": 11.17,
+      "distance_pc": 63.6,
       "period_d": 0.78639,
       "sectors": [],
       "summary": "A young red dwarf spinning every 19 hours with sharp, changing dips locked to its rotation: the rare 'scallop-shell' behaviour.",
@@ -76,17 +129,32 @@
       "status_note": "Draft VSX submission prepared.",
       "found_by": "BK357 CosmosDesk robots",
       "found_utc": "2026-12-17",
-      "images": ["/static/tess/TIC144289734_all_sectors.png", "/static/tess/TIC144289734_pixel_check.png"]
+      "images": [
+        "/static/tess/TIC144289734_all_sectors.png",
+        "/static/tess/TIC144289734_pixel_check.png"
+      ]
     },
     {
       "tic": 433440773,
       "name": "TIC 433440773",
-      "other_ids": ["Gaia DR3 6071075846487846272", "2MASS J12115037-5855320"],
+      "other_ids": [
+        "Gaia DR3 6071075846487846272",
+        "2MASS J12115037-5855320"
+      ],
       "kind": "Candidate complex periodic variable (CPV)",
-      "ra": 182.95988, "dec": -58.92556,
-      "tmag": null, "distance_pc": 108,
+      "ra": 182.95988,
+      "dec": -58.92556,
+      "tmag": null,
+      "distance_pc": 108,
       "period_d": 2.7212,
-      "sectors": [10, 11, 37, 99, 100, 101],
+      "sectors": [
+        10,
+        11,
+        37,
+        99,
+        100,
+        101
+      ],
       "summary": "A young Sco-Cen red dwarf with sharp 3-4% dips locked to its 2.72-day spin. The dips were absent in 2019, appeared in 2021 and are strong in 2026.",
       "pixel_check": "Dips are on the target (difference image).",
       "catalogues": "Not in VSX, Gaia DR3 variability or EB tables, ASAS-SN, ATLAS, the TESS EB catalogue, ExoFOP or SIMBAD.",
@@ -94,7 +162,10 @@
       "status_note": "Draft VSX submission prepared.",
       "found_by": "BK357 CosmosDesk robots",
       "found_utc": "2026-12-14",
-      "images": ["/static/tess/TIC433440773_all_sectors.png", "/static/tess/TIC433440773_difference_image.png"]
+      "images": [
+        "/static/tess/TIC433440773_all_sectors.png",
+        "/static/tess/TIC433440773_difference_image.png"
+      ]
     }
   ],
   "runs": []
