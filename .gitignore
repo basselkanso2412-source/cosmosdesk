@@ -9,3 +9,5 @@ venv/
 .venv/
 
 .vercel
+bk357_notified.json
+bk357_alert_preview.html

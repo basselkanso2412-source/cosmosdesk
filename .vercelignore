@@ -3,3 +3,6 @@ bk357_hunter/
 __pycache__/
 tess_robots/
 .github/
+scripts/
+bk357_notified.json
+bk357_alert_preview.html
