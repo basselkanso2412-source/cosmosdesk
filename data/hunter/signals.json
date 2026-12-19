@@ -1896,5 +1896,1256 @@
   "version": "BK-08 hunter 1.0",
   "fp_reasons": [],
   "reclassified": "BK-08 hunter 1.1 vetting (duration, repeat, TESS-orbit tests) applied to stored results"
+ },
+ {
+  "tic": 43605290,
+  "gaia_id": "Gaia DR3 3187115498866675456",
+  "ra": 75.4868052125233,
+  "dec": -6.948587409027854,
+  "dist_pc": 5.37,
+  "star": {
+   "teff": 3178.0,
+   "radius_rsun": null,
+   "logg": null,
+   "mass_msun": null,
+   "tmag": 9.42840004
+  },
+  "sectors": [
+   5,
+   32,
+   109
+  ],
+  "obs_ids": [
+   "61539202",
+   "28149903",
+   "455716297"
+  ],
+  "date_range_btjd": [
+   1437.989,
+   4345.283
+  ],
+  "n_points": 47680,
+  "noise_ppm": 1592.0,
+  "class": "False Positive",
+  "requires_followup": false,
+  "period": 15.914185055798422,
+  "t0_btjd": 1438.0199405900719,
+  "epoch_bjd": 2458438.01994,
+  "duration_h": 1.44,
+  "depth_ppm": 2234.9,
+  "depth_err_ppm": 165.4,
+  "snr": 13.5,
+  "sde": 8.98,
+  "n_transits": 2,
+  "odd_even_sigma": 6.93,
+  "secondary_sigma": 1.82,
+  "vetting_flags": [
+   "Odd/even depths differ at 6.9\u03c3 \u2014 likely an eclipsing binary at twice the period"
+  ],
+  "radius_earth": null,
+  "insolation_earth": null,
+  "a_au": null,
+  "match": {
+   "status": "NOT IN CATALOGUES \u2014 candidate for follow-up (requires independent vetting before any claim)"
+  },
+  "figure": "/static/hunter/TIC43605290_s1.png",
+  "fp_reasons": [],
+  "t14_max_h": null,
+  "out_of_transit_amp_ppm": 247.5,
+  "checks_not_done": [
+   "pixel-level centroid / difference-image check",
+   "SIMBAD",
+   "ground-based follow-up"
+  ],
+  "analysed_utc": "2026-12-19T23:28:50Z",
+  "version": "BK-08 hunter 1.1"
+ },
+ {
+  "tic": 282501711,
+  "gaia_id": "Gaia DR3 3316364602541746048",
+  "ra": 90.01597644159976,
+  "dec": 2.7063740799024933,
+  "dist_pc": 5.21,
+  "star": {
+   "teff": 3228.0,
+   "radius_rsun": 0.26056799,
+   "logg": 4.97243023,
+   "mass_msun": 0.232,
+   "tmag": 8.58255959
+  },
+  "sectors": [
+   6,
+   33,
+   87
+  ],
+  "obs_ids": [
+   "62258840",
+   "28216318",
+   "238537215"
+  ],
+  "date_range_btjd": [
+   1468.277,
+   3688.92
+  ],
+  "n_points": 47578,
+  "noise_ppm": 662.7,
+  "class": "False Positive",
+  "requires_followup": false,
+  "period": 1.7978828850296198,
+  "t0_btjd": 1468.589076832047,
+  "epoch_bjd": 2458468.58908,
+  "duration_h": 6.0,
+  "depth_ppm": 294.1,
+  "depth_err_ppm": 6.9,
+  "snr": 42.6,
+  "sde": 7.08,
+  "n_transits": 39,
+  "odd_even_sigma": 0.08,
+  "secondary_sigma": 16.36,
+  "vetting_flags": [
+   "Significant secondary eclipse \u2014 consistent with a self-luminous companion (binary star)"
+  ],
+  "radius_earth": 0.49,
+  "insolation_earth": 21.008,
+  "a_au": 0.01778,
+  "match": {
+   "status": "NOT IN CATALOGUES \u2014 candidate for follow-up (requires independent vetting before any claim)"
+  },
+  "figure": "/static/hunter/TIC282501711_s1.png",
+  "fp_reasons": [
+   "dip lasts 6.0 h but a planet can cross this star in at most 1.0 h",
+   "brightness waves by \u00b1141 ppm outside the dip at the same period (rotating starspots or ellipsoidal variation, not a transit)",
+   "the same period (or a multiple) recurs after masking (1.7979 / 1.8071 d): periodic variability",
+   "the same period (or a multiple) recurs after masking (1.7979 / 0.6015 d): periodic variability"
+  ],
+  "t14_max_h": 0.95,
+  "out_of_transit_amp_ppm": 140.7,
+  "checks_not_done": [
+   "pixel-level centroid / difference-image check",
+   "SIMBAD",
+   "ground-based follow-up"
+  ],
+  "analysed_utc": "2026-12-19T23:28:50Z",
+  "version": "BK-08 hunter 1.1"
+ },
+ {
+  "tic": 282501711,
+  "gaia_id": "Gaia DR3 3316364602541746048",
+  "ra": 90.01597644159976,
+  "dec": 2.7063740799024933,
+  "dist_pc": 5.21,
+  "star": {
+   "teff": 3228.0,
+   "radius_rsun": 0.26056799,
+   "logg": 4.97243023,
+   "mass_msun": 0.232,
+   "tmag": 8.58255959
+  },
+  "sectors": [
+   6,
+   33,
+   87
+  ],
+  "obs_ids": [
+   "62258840",
+   "28216318",
+   "238537215"
+  ],
+  "date_range_btjd": [
+   1468.277,
+   3688.92
+  ],
+  "n_points": 47578,
+  "noise_ppm": 662.7,
+  "class": "False Positive",
+  "requires_followup": false,
+  "period": 1.8070852922971734,
+  "t0_btjd": 1469.4510768320472,
+  "epoch_bjd": 2458469.45108,
+  "duration_h": 6.0,
+  "depth_ppm": 275.3,
+  "depth_err_ppm": 7.0,
+  "snr": 39.2,
+  "sde": 8.43,
+  "n_transits": 39,
+  "odd_even_sigma": 4.15,
+  "secondary_sigma": 6.58,
+  "vetting_flags": [
+   "Odd/even depths differ at 4.1\u03c3 \u2014 likely an eclipsing binary at twice the period",
+   "Significant secondary eclipse \u2014 consistent with a self-luminous companion (binary star)"
+  ],
+  "radius_earth": 0.47,
+  "insolation_earth": 20.865,
+  "a_au": 0.01784,
+  "match": {
+   "status": "NOT IN CATALOGUES \u2014 candidate for follow-up (requires independent vetting before any claim)"
+  },
+  "figure": "/static/hunter/TIC282501711_s2.png",
+  "fp_reasons": [
+   "dip lasts 6.0 h but a planet can cross this star in at most 1.0 h",
+   "brightness waves by \u00b1177 ppm outside the dip at the same period (rotating starspots or ellipsoidal variation, not a transit)",
+   "the same period (or a multiple) recurs after masking (1.7979 / 1.8071 d): periodic variability",
+   "the same period (or a multiple) recurs after masking (1.8071 / 0.6015 d): periodic variability"
+  ],
+  "t14_max_h": 0.95,
+  "out_of_transit_amp_ppm": 176.8,
+  "checks_not_done": [
+   "pixel-level centroid / difference-image check",
+   "SIMBAD",
+   "ground-based follow-up"
+  ],
+  "analysed_utc": "2026-12-19T23:28:50Z",
+  "version": "BK-08 hunter 1.1"
+ },
+ {
+  "tic": 68581262,
+  "gaia_id": "Gaia DR3 939072613334579328",
+  "ra": 103.70012922713916,
+  "dec": 33.266408018167255,
+  "dist_pc": 5.58,
+  "star": {
+   "teff": 3398.0,
+   "radius_rsun": 0.36776999,
+   "logg": 4.85678005,
+   "mass_msun": 0.355,
+   "tmag": 7.64819002
+  },
+  "sectors": [
+   47,
+   60,
+   71,
+   72
+  ],
+  "obs_ids": [
+   "71652386",
+   "114306337",
+   "197689923",
+   "198790681"
+  ],
+  "date_range_btjd": [
+   2580.442,
+   3285.587
+  ],
+  "n_points": 59478,
+  "noise_ppm": 414.5,
+  "class": "False Positive",
+  "requires_followup": false,
+  "period": 0.6617172860536632,
+  "t0_btjd": 2580.7851453780727,
+  "epoch_bjd": 2459580.78515,
+  "duration_h": 1.44,
+  "depth_ppm": 210.5,
+  "depth_err_ppm": 4.7,
+  "snr": 44.4,
+  "sde": 16.31,
+  "n_transits": 127,
+  "odd_even_sigma": 0.18,
+  "secondary_sigma": 50.59,
+  "vetting_flags": [
+   "Significant secondary eclipse \u2014 consistent with a self-luminous companion (binary star)"
+  ],
+  "radius_earth": 0.58,
+  "insolation_earth": 146.716,
+  "a_au": 0.01052,
+  "match": {
+   "status": "NOT IN CATALOGUES \u2014 candidate for follow-up (requires independent vetting before any claim)"
+  },
+  "figure": "/static/hunter/TIC68581262_s3.png",
+  "fp_reasons": [
+   "dip lasts 1.4 h but a planet can cross this star in at most 0.8 h",
+   "brightness waves by \u00b1208 ppm outside the dip at the same period (rotating starspots or ellipsoidal variation, not a transit)",
+   "the same period (or a multiple) recurs after masking (0.6617 / 0.6617 d): periodic variability"
+  ],
+  "t14_max_h": 0.84,
+  "out_of_transit_amp_ppm": 208.1,
+  "checks_not_done": [
+   "pixel-level centroid / difference-image check",
+   "SIMBAD",
+   "ground-based follow-up"
+  ],
+  "analysed_utc": "2026-12-19T23:33:31Z",
+  "version": "BK-08 hunter 1.1"
+ },
+ {
+  "tic": 75160399,
+  "gaia_id": "Gaia DR3 5918660719983560192",
+  "ra": 266.6334444727895,
+  "dec": -57.32506180218072,
+  "dist_pc": 5.89,
+  "star": {
+   "teff": 3386.0,
+   "radius_rsun": 0.29168099,
+   "logg": 4.93500996,
+   "mass_msun": 0.267,
+   "tmag": 8.36522007
+  },
+  "sectors": [
+   93,
+   100,
+   103,
+   104
+  ],
+  "obs_ids": [
+   "300576809",
+   "381175778",
+   "417354958",
+   "426753743"
+  ],
+  "date_range_btjd": [
+   3830.5,
+   4204.572
+  ],
+  "n_points": 64123,
+  "noise_ppm": 1694.0,
+  "class": "False Positive",
+  "requires_followup": false,
+  "period": 19.732039908253963,
+  "t0_btjd": 3837.5082777291896,
+  "epoch_bjd": 2460837.50828,
+  "duration_h": 1.92,
+  "depth_ppm": 12039.9,
+  "depth_err_ppm": 35.1,
+  "snr": 343.2,
+  "sde": 9.27,
+  "n_transits": 5,
+  "odd_even_sigma": 277.76,
+  "secondary_sigma": -5.07,
+  "vetting_flags": [
+   "Odd/even depths differ at 277.8\u03c3 \u2014 likely an eclipsing binary at twice the period"
+  ],
+  "radius_earth": 3.49,
+  "insolation_earth": 1.19,
+  "a_au": 0.09202,
+  "match": {
+   "status": "NOT IN CATALOGUES \u2014 candidate for follow-up (requires independent vetting before any claim)"
+  },
+  "figure": "/static/hunter/TIC75160399_s1.png",
+  "fp_reasons": [
+   "the same period (or a multiple) recurs after masking (19.7320 / 19.8702 d): periodic variability",
+   "the same period (or a multiple) recurs after masking (19.7320 / 19.6915 d): periodic variability"
+  ],
+  "t14_max_h": 2.47,
+  "out_of_transit_amp_ppm": 389.5,
+  "checks_not_done": [
+   "pixel-level centroid / difference-image check",
+   "SIMBAD",
+   "ground-based follow-up"
+  ],
+  "analysed_utc": "2026-12-19T23:35:26Z",
+  "version": "BK-08 hunter 1.1"
+ },
+ {
+  "tic": 75160399,
+  "gaia_id": "Gaia DR3 5918660719983560192",
+  "ra": 266.6334444727895,
+  "dec": -57.32506180218072,
+  "dist_pc": 5.89,
+  "star": {
+   "teff": 3386.0,
+   "radius_rsun": 0.29168099,
+   "logg": 4.93500996,
+   "mass_msun": 0.267,
+   "tmag": 8.36522007
+  },
+  "sectors": [
+   93,
+   100,
+   103,
+   104
+  ],
+  "obs_ids": [
+   "300576809",
+   "381175778",
+   "417354958",
+   "426753743"
+  ],
+  "date_range_btjd": [
+   3830.5,
+   4204.572
+  ],
+  "n_points": 64123,
+  "noise_ppm": 1694.0,
+  "class": "False Positive",
+  "requires_followup": false,
+  "period": 19.870241422003986,
+  "t0_btjd": 3835.19027772919,
+  "epoch_bjd": 2460835.19028,
+  "duration_h": 1.44,
+  "depth_ppm": 7248.8,
+  "depth_err_ppm": 61.3,
+  "snr": 118.2,
+  "sde": 8.28,
+  "n_transits": 3,
+  "odd_even_sigma": 87.18,
+  "secondary_sigma": 4.54,
+  "vetting_flags": [
+   "Odd/even depths differ at 87.2\u03c3 \u2014 likely an eclipsing binary at twice the period"
+  ],
+  "radius_earth": 2.71,
+  "insolation_earth": 1.179,
+  "a_au": 0.09245,
+  "match": {
+   "status": "NOT IN CATALOGUES \u2014 candidate for follow-up (requires independent vetting before any claim)"
+  },
+  "figure": "/static/hunter/TIC75160399_s2.png",
+  "fp_reasons": [
+   "the same period (or a multiple) recurs after masking (19.7320 / 19.8702 d): periodic variability",
+   "the same period (or a multiple) recurs after masking (19.8702 / 19.6915 d): periodic variability"
+  ],
+  "t14_max_h": 2.42,
+  "out_of_transit_amp_ppm": 689.9,
+  "checks_not_done": [
+   "pixel-level centroid / difference-image check",
+   "SIMBAD",
+   "ground-based follow-up"
+  ],
+  "analysed_utc": "2026-12-19T23:35:26Z",
+  "version": "BK-08 hunter 1.1"
+ },
+ {
+  "tic": 75160399,
+  "gaia_id": "Gaia DR3 5918660719983560192",
+  "ra": 266.6334444727895,
+  "dec": -57.32506180218072,
+  "dist_pc": 5.89,
+  "star": {
+   "teff": 3386.0,
+   "radius_rsun": 0.29168099,
+   "logg": 4.93500996,
+   "mass_msun": 0.267,
+   "tmag": 8.36522007
+  },
+  "sectors": [
+   93,
+   100,
+   103,
+   104
+  ],
+  "obs_ids": [
+   "300576809",
+   "381175778",
+   "417354958",
+   "426753743"
+  ],
+  "date_range_btjd": [
+   3830.5,
+   4204.572
+  ],
+  "n_points": 64123,
+  "noise_ppm": 1694.0,
+  "class": "False Positive",
+  "requires_followup": false,
+  "period": 19.691490750807297,
+  "t0_btjd": 3850.1162777291897,
+  "epoch_bjd": 2460850.11628,
+  "duration_h": 0.48,
+  "depth_ppm": 8045.1,
+  "depth_err_ppm": 95.3,
+  "snr": 84.4,
+  "sde": 9.59,
+  "n_transits": 3,
+  "odd_even_sigma": 0.0,
+  "secondary_sigma": 1.69,
+  "vetting_flags": [],
+  "radius_earth": 2.85,
+  "insolation_earth": 1.193,
+  "a_au": 0.0919,
+  "match": {
+   "status": "NOT IN CATALOGUES \u2014 candidate for follow-up (requires independent vetting before any claim)"
+  },
+  "figure": "/static/hunter/TIC75160399_s3.png",
+  "fp_reasons": [
+   "the same period (or a multiple) recurs after masking (19.7320 / 19.6915 d): periodic variability",
+   "the same period (or a multiple) recurs after masking (19.8702 / 19.6915 d): periodic variability"
+  ],
+  "t14_max_h": 2.42,
+  "out_of_transit_amp_ppm": 1657.2,
+  "checks_not_done": [
+   "pixel-level centroid / difference-image check",
+   "SIMBAD",
+   "ground-based follow-up"
+  ],
+  "analysed_utc": "2026-12-19T23:35:26Z",
+  "version": "BK-08 hunter 1.1"
+ },
+ {
+  "tic": 149590989,
+  "gaia_id": "Gaia DR3 6002807341299977216",
+  "ra": 233.0469274248337,
+  "dec": -41.28017408697192,
+  "dist_pc": 5.92,
+  "star": {
+   "teff": null,
+   "radius_rsun": 0.460224,
+   "logg": 4.77242994,
+   "mass_msun": 0.457,
+   "tmag": 7.05800009
+  },
+  "sectors": [
+   12,
+   38,
+   65,
+   103
+  ],
+  "obs_ids": [
+   "65178583",
+   "61579393",
+   "151525031",
+   "417370088"
+  ],
+  "date_range_btjd": [
+   1628.458,
+   4177.467
+  ],
+  "n_points": 66610,
+  "noise_ppm": 301.6,
+  "class": "False Positive",
+  "requires_followup": false,
+  "period": 24.509123112593254,
+  "t0_btjd": 1628.4893219520181,
+  "epoch_bjd": 2458628.48932,
+  "duration_h": 1.44,
+  "depth_ppm": 405.0,
+  "depth_err_ppm": 19.6,
+  "snr": 20.7,
+  "sde": 8.43,
+  "n_transits": 4,
+  "odd_even_sigma": 18.15,
+  "secondary_sigma": 0.87,
+  "vetting_flags": [
+   "Odd/even depths differ at 18.1\u03c3 \u2014 likely an eclipsing binary at twice the period"
+  ],
+  "radius_earth": 1.01,
+  "insolation_earth": null,
+  "a_au": null,
+  "match": {
+   "status": "NOT IN CATALOGUES \u2014 candidate for follow-up (requires independent vetting before any claim)"
+  },
+  "figure": "/static/hunter/TIC149590989_s1.png",
+  "fp_reasons": [],
+  "t14_max_h": 3.21,
+  "out_of_transit_amp_ppm": 19.1,
+  "checks_not_done": [
+   "pixel-level centroid / difference-image check",
+   "SIMBAD",
+   "ground-based follow-up"
+  ],
+  "analysed_utc": "2026-12-19T23:37:37Z",
+  "version": "BK-08 hunter 1.1"
+ },
+ {
+  "tic": 266744225,
+  "gaia_id": "Gaia DR3 3136952686035250688",
+  "ra": 116.1658359308822,
+  "dec": 3.5504844454883244,
+  "dist_pc": 5.99,
+  "star": {
+   "teff": 3181.0,
+   "radius_rsun": 0.33322701,
+   "logg": 4.8906498,
+   "mass_msun": 0.315,
+   "tmag": 8.33732033
+  },
+  "sectors": [
+   7,
+   34,
+   88
+  ],
+  "obs_ids": [
+   "62332333",
+   "28298897",
+   "245367063"
+  ],
+  "date_range_btjd": [
+   1491.643,
+   3717.051
+  ],
+  "n_points": 50228,
+  "noise_ppm": 1014.2,
+  "class": "False Positive",
+  "requires_followup": false,
+  "period": 15.817367750983943,
+  "t0_btjd": 1494.536382826118,
+  "epoch_bjd": 2458494.53638,
+  "duration_h": 6.0,
+  "depth_ppm": 2920.7,
+  "depth_err_ppm": 14.4,
+  "snr": 203.5,
+  "sde": 8.65,
+  "n_transits": 6,
+  "odd_even_sigma": 51.45,
+  "secondary_sigma": 6.97,
+  "vetting_flags": [
+   "Odd/even depths differ at 51.5\u03c3 \u2014 likely an eclipsing binary at twice the period"
+  ],
+  "radius_earth": 1.96,
+  "insolation_earth": 1.455,
+  "a_au": 0.08391,
+  "match": {
+   "status": "NOT IN CATALOGUES \u2014 candidate for follow-up (requires independent vetting before any claim)"
+  },
+  "figure": "/static/hunter/TIC266744225_s1.png",
+  "fp_reasons": [
+   "dip lasts 6.0 h but a planet can cross this star in at most 2.4 h"
+  ],
+  "t14_max_h": 2.35,
+  "out_of_transit_amp_ppm": 710.7,
+  "checks_not_done": [
+   "pixel-level centroid / difference-image check",
+   "SIMBAD",
+   "ground-based follow-up"
+  ],
+  "analysed_utc": "2026-12-19T23:37:49Z",
+  "version": "BK-08 hunter 1.1"
+ },
+ {
+  "tic": 266744225,
+  "gaia_id": "Gaia DR3 3136952686035250688",
+  "ra": 116.1658359308822,
+  "dec": 3.5504844454883244,
+  "dist_pc": 5.99,
+  "star": {
+   "teff": 3181.0,
+   "radius_rsun": 0.33322701,
+   "logg": 4.8906498,
+   "mass_msun": 0.315,
+   "tmag": 8.33732033
+  },
+  "sectors": [
+   7,
+   34,
+   88
+  ],
+  "obs_ids": [
+   "62332333",
+   "28298897",
+   "245367063"
+  ],
+  "date_range_btjd": [
+   1491.643,
+   3717.051
+  ],
+  "n_points": 50228,
+  "noise_ppm": 1014.2,
+  "class": "False Positive",
+  "requires_followup": false,
+  "period": 13.909908305880444,
+  "t0_btjd": 1491.708382826118,
+  "epoch_bjd": 2458491.70838,
+  "duration_h": 3.12,
+  "depth_ppm": 3477.8,
+  "depth_err_ppm": 24.2,
+  "snr": 143.9,
+  "sde": 7.1,
+  "n_transits": 4,
+  "odd_even_sigma": 65.65,
+  "secondary_sigma": 13.75,
+  "vetting_flags": [
+   "Odd/even depths differ at 65.7\u03c3 \u2014 likely an eclipsing binary at twice the period"
+  ],
+  "radius_earth": 2.14,
+  "insolation_earth": 1.727,
+  "a_au": 0.07702,
+  "match": {
+   "status": "NOT IN CATALOGUES \u2014 candidate for follow-up (requires independent vetting before any claim)"
+  },
+  "figure": "/static/hunter/TIC266744225_s2.png",
+  "fp_reasons": [
+   "period is within 4% of 13.7 d, a multiple of the TESS orbit (instrument systematics)"
+  ],
+  "t14_max_h": 2.26,
+  "out_of_transit_amp_ppm": 827.5,
+  "checks_not_done": [
+   "pixel-level centroid / difference-image check",
+   "SIMBAD",
+   "ground-based follow-up"
+  ],
+  "analysed_utc": "2026-12-19T23:37:49Z",
+  "version": "BK-08 hunter 1.1"
+ },
+ {
+  "tic": 129276723,
+  "gaia_id": "Gaia DR3 6673000841376349696",
+  "ra": 303.4773905559996,
+  "dec": -45.16473054247641,
+  "dist_pc": 6.16,
+  "star": {
+   "teff": null,
+   "radius_rsun": 0.55229998,
+   "logg": 4.69195986,
+   "mass_msun": 0.547,
+   "tmag": 6.31500006
+  },
+  "sectors": [
+   67,
+   94,
+   105
+  ],
+  "obs_ids": [
+   "170999412",
+   "302089987",
+   "449889655"
+  ],
+  "date_range_btjd": [
+   3126.647,
+   4232.833
+  ],
+  "n_points": 43685,
+  "noise_ppm": 248.7,
+  "class": "False Positive",
+  "requires_followup": false,
+  "period": 13.005979571358647,
+  "t0_btjd": 3139.5831108799644,
+  "epoch_bjd": 2460139.58311,
+  "duration_h": 3.12,
+  "depth_ppm": 325.4,
+  "depth_err_ppm": 14.0,
+  "snr": 23.3,
+  "sde": 8.83,
+  "n_transits": 3,
+  "odd_even_sigma": 3.26,
+  "secondary_sigma": -2.56,
+  "vetting_flags": [
+   "Odd/even depths differ at 3.3\u03c3 \u2014 likely an eclipsing binary at twice the period"
+  ],
+  "radius_earth": 1.09,
+  "insolation_earth": null,
+  "a_au": null,
+  "match": {
+   "status": "NOT IN CATALOGUES \u2014 candidate for follow-up (requires independent vetting before any claim)"
+  },
+  "figure": "/static/hunter/TIC129276723_s2.png",
+  "fp_reasons": [
+   "the same period (or a multiple) recurs after masking (13.0095 / 13.0060 d): periodic variability"
+  ],
+  "t14_max_h": 2.94,
+  "out_of_transit_amp_ppm": 34.1,
+  "checks_not_done": [
+   "pixel-level centroid / difference-image check",
+   "SIMBAD",
+   "ground-based follow-up"
+  ],
+  "analysed_utc": "2026-12-19T23:38:07Z",
+  "version": "BK-08 hunter 1.1"
+ },
+ {
+  "tic": 129276723,
+  "gaia_id": "Gaia DR3 6673000841376349696",
+  "ra": 303.4773905559996,
+  "dec": -45.16473054247641,
+  "dist_pc": 6.16,
+  "star": {
+   "teff": null,
+   "radius_rsun": 0.55229998,
+   "logg": 4.69195986,
+   "mass_msun": 0.547,
+   "tmag": 6.31500006
+  },
+  "sectors": [
+   67,
+   94,
+   105
+  ],
+  "obs_ids": [
+   "170999412",
+   "302089987",
+   "449889655"
+  ],
+  "date_range_btjd": [
+   3126.647,
+   4232.833
+  ],
+  "n_points": 43685,
+  "noise_ppm": 248.7,
+  "class": "False Positive",
+  "requires_followup": false,
+  "period": 13.491234744780694,
+  "t0_btjd": 3140.023057087034,
+  "epoch_bjd": 2460140.02306,
+  "duration_h": 0.48,
+  "depth_ppm": 3360.7,
+  "depth_err_ppm": 160.3,
+  "snr": 21.0,
+  "sde": 9.55,
+  "n_transits": 1,
+  "odd_even_sigma": 0.0,
+  "secondary_sigma": -1.09,
+  "vetting_flags": [
+   "Fewer than 2 transits observed \u2014 period not confirmed"
+  ],
+  "radius_earth": 3.49,
+  "insolation_earth": null,
+  "a_au": null,
+  "match": {
+   "status": "NOT IN CATALOGUES \u2014 candidate for follow-up (requires independent vetting before any claim)"
+  },
+  "figure": "/static/hunter/TIC129276723_s3.png",
+  "fp_reasons": [
+   "period is within 4% of 13.7 d, a multiple of the TESS orbit (instrument systematics)"
+  ],
+  "t14_max_h": 3.09,
+  "out_of_transit_amp_ppm": 59.4,
+  "checks_not_done": [
+   "pixel-level centroid / difference-image check",
+   "SIMBAD",
+   "ground-based follow-up"
+  ],
+  "analysed_utc": "2026-12-19T23:38:07Z",
+  "version": "BK-08 hunter 1.1"
+ },
+ {
+  "tic": 247985094,
+  "gaia_id": "Gaia DR3 2824770686019003904",
+  "ra": 352.97012375450475,
+  "dec": 19.93699282660293,
+  "dist_pc": 6.26,
+  "star": {
+   "teff": 3345.0,
+   "radius_rsun": 0.39468199,
+   "logg": 4.83156013,
+   "mass_msun": 0.386,
+   "tmag": 7.79420996
+  },
+  "sectors": [
+   56,
+   83
+  ],
+  "obs_ids": [
+   "97937541",
+   "233049996"
+  ],
+  "date_range_btjd": [
+   2825.263,
+   3584.38
+  ],
+  "n_points": 33844,
+  "noise_ppm": 3801.6,
+  "class": "False Positive",
+  "requires_followup": false,
+  "period": 1.0686960428724295,
+  "t0_btjd": 2826.21025642819,
+  "epoch_bjd": 2459826.21026,
+  "duration_h": 6.0,
+  "depth_ppm": 4580.1,
+  "depth_err_ppm": 7.6,
+  "snr": 602.7,
+  "sde": 7.73,
+  "n_transits": 47,
+  "odd_even_sigma": 21.84,
+  "secondary_sigma": 68.16,
+  "vetting_flags": [
+   "Odd/even depths differ at 21.8\u03c3 \u2014 likely an eclipsing binary at twice the period",
+   "Significant secondary eclipse \u2014 consistent with a self-luminous companion (binary star)"
+  ],
+  "radius_earth": 2.91,
+  "insolation_earth": 79.195,
+  "a_au": 0.01489,
+  "match": {
+   "status": "NOT IN CATALOGUES \u2014 candidate for follow-up (requires independent vetting before any claim)"
+  },
+  "figure": "/static/hunter/TIC247985094_s1.png",
+  "fp_reasons": [
+   "dip lasts 6.0 h but a planet can cross this star in at most 1.1 h",
+   "the same period (or a multiple) recurs after masking (1.0687 / 0.5317 d): periodic variability"
+  ],
+  "t14_max_h": 1.08,
+  "out_of_transit_amp_ppm": 1341.1,
+  "checks_not_done": [
+   "pixel-level centroid / difference-image check",
+   "SIMBAD",
+   "ground-based follow-up"
+  ],
+  "analysed_utc": "2026-12-19T23:40:02Z",
+  "version": "BK-08 hunter 1.1"
+ },
+ {
+  "tic": 251078597,
+  "gaia_id": "Gaia DR3 1022456104850892928",
+  "ra": 138.5913117966687,
+  "dec": 52.68342944184038,
+  "dist_pc": 6.33,
+  "star": {
+   "teff": null,
+   "radius_rsun": 0.58563203,
+   "logg": 4.66339016,
+   "mass_msun": 0.576,
+   "tmag": 6.046
+  },
+  "sectors": [
+   21,
+   47
+  ],
+  "obs_ids": [
+   "27273940",
+   "71662933"
+  ],
+  "date_range_btjd": [
+   1870.439,
+   2606.944
+  ],
+  "n_points": 35133,
+  "noise_ppm": 3074.9,
+  "class": "False Positive",
+  "requires_followup": false,
+  "period": 14.052061952727003,
+  "t0_btjd": 1883.6147922406124,
+  "epoch_bjd": 2458883.61479,
+  "duration_h": 6.0,
+  "depth_ppm": 2790.3,
+  "depth_err_ppm": 7.1,
+  "snr": 393.8,
+  "sde": 8.82,
+  "n_transits": 4,
+  "odd_even_sigma": 97.37,
+  "secondary_sigma": -8.99,
+  "vetting_flags": [
+   "Odd/even depths differ at 97.4\u03c3 \u2014 likely an eclipsing binary at twice the period"
+  ],
+  "radius_earth": 3.37,
+  "insolation_earth": null,
+  "a_au": null,
+  "match": {
+   "status": "NOT IN CATALOGUES \u2014 candidate for follow-up (requires independent vetting before any claim)"
+  },
+  "figure": "/static/hunter/TIC251078597_s1.png",
+  "fp_reasons": [
+   "dip lasts 6.0 h but a planet can cross this star in at most 3.2 h",
+   "period is within 4% of 13.7 d, a multiple of the TESS orbit (instrument systematics)"
+  ],
+  "t14_max_h": 3.25,
+  "out_of_transit_amp_ppm": 816.4,
+  "checks_not_done": [
+   "pixel-level centroid / difference-image check",
+   "SIMBAD",
+   "ground-based follow-up"
+  ],
+  "analysed_utc": "2026-12-19T23:40:40Z",
+  "version": "BK-08 hunter 1.1"
+ },
+ {
+  "tic": 251078597,
+  "gaia_id": "Gaia DR3 1022456104850892928",
+  "ra": 138.5913117966687,
+  "dec": 52.68342944184038,
+  "dist_pc": 6.33,
+  "star": {
+   "teff": null,
+   "radius_rsun": 0.58563203,
+   "logg": 4.66339016,
+   "mass_msun": 0.576,
+   "tmag": 6.046
+  },
+  "sectors": [
+   21,
+   47
+  ],
+  "obs_ids": [
+   "27273940",
+   "71662933"
+  ],
+  "date_range_btjd": [
+   1870.439,
+   2606.944
+  ],
+  "n_points": 35133,
+  "noise_ppm": 3074.9,
+  "class": "False Positive",
+  "requires_followup": false,
+  "period": 13.664267727334236,
+  "t0_btjd": 1883.4976262645318,
+  "epoch_bjd": 2458883.49763,
+  "duration_h": 6.0,
+  "depth_ppm": 2731.3,
+  "depth_err_ppm": 12.9,
+  "snr": 212.4,
+  "sde": 7.43,
+  "n_transits": 2,
+  "odd_even_sigma": 0.0,
+  "secondary_sigma": 23.96,
+  "vetting_flags": [],
+  "radius_earth": 3.34,
+  "insolation_earth": null,
+  "a_au": null,
+  "match": {
+   "status": "NOT IN CATALOGUES \u2014 candidate for follow-up (requires independent vetting before any claim)"
+  },
+  "figure": "/static/hunter/TIC251078597_s3.png",
+  "fp_reasons": [
+   "dip lasts 6.0 h but a planet can cross this star in at most 3.2 h",
+   "brightness waves by \u00b11441 ppm outside the dip at the same period (rotating starspots or ellipsoidal variation, not a transit)",
+   "period is within 4% of 13.7 d, a multiple of the TESS orbit (instrument systematics)"
+  ],
+  "t14_max_h": 3.21,
+  "out_of_transit_amp_ppm": 1441.0,
+  "checks_not_done": [
+   "pixel-level centroid / difference-image check",
+   "SIMBAD",
+   "ground-based follow-up"
+  ],
+  "analysed_utc": "2026-12-19T23:40:40Z",
+  "version": "BK-08 hunter 1.1"
+ },
+ {
+  "tic": 203225829,
+  "gaia_id": "Gaia DR3 685103912857072640",
+  "ra": 135.09564332221345,
+  "dec": 21.8320625969277,
+  "dist_pc": 6.36,
+  "star": {
+   "teff": 2814.0,
+   "radius_rsun": 0.126661,
+   "logg": 5.2407999,
+   "mass_msun": 0.102,
+   "tmag": 11.73960018
+  },
+  "sectors": [
+   44,
+   45,
+   46,
+   72
+  ],
+  "obs_ids": [
+   "68730262",
+   "71241632",
+   "71493034",
+   "198794484"
+  ],
+  "date_range_btjd": [
+   2500.361,
+   3285.585
+  ],
+  "n_points": 62314,
+  "noise_ppm": 4371.8,
+  "class": "False Positive",
+  "requires_followup": false,
+  "period": 0.8783724500234422,
+  "t0_btjd": 2501.194878294298,
+  "epoch_bjd": 2459501.19488,
+  "duration_h": 3.12,
+  "depth_ppm": 4855.0,
+  "depth_err_ppm": 40.9,
+  "snr": 118.7,
+  "sde": 13.59,
+  "n_transits": 101,
+  "odd_even_sigma": 2.19,
+  "secondary_sigma": 0.0,
+  "vetting_flags": [],
+  "radius_earth": 0.96,
+  "insolation_earth": 12.885,
+  "a_au": 0.00839,
+  "match": {
+   "status": "NOT IN CATALOGUES \u2014 candidate for follow-up (requires independent vetting before any claim)"
+  },
+  "figure": "/static/hunter/TIC203225829_s2.png",
+  "fp_reasons": [
+   "dip lasts 3.1 h but a planet can cross this star in at most 0.5 h",
+   "brightness waves by \u00b13604 ppm outside the dip at the same period (rotating starspots or ellipsoidal variation, not a transit)",
+   "the same period (or a multiple) recurs after masking (0.8784 / 0.8784 d): periodic variability",
+   "the same period (or a multiple) recurs after masking (0.8784 / 0.8770 d): periodic variability"
+  ],
+  "t14_max_h": 0.5,
+  "out_of_transit_amp_ppm": 3604.1,
+  "checks_not_done": [
+   "pixel-level centroid / difference-image check",
+   "SIMBAD",
+   "ground-based follow-up"
+  ],
+  "analysed_utc": "2026-12-19T23:40:54Z",
+  "version": "BK-08 hunter 1.1"
+ },
+ {
+  "tic": 203225829,
+  "gaia_id": "Gaia DR3 685103912857072640",
+  "ra": 135.09564332221345,
+  "dec": 21.8320625969277,
+  "dist_pc": 6.36,
+  "star": {
+   "teff": 2814.0,
+   "radius_rsun": 0.126661,
+   "logg": 5.2407999,
+   "mass_msun": 0.102,
+   "tmag": 11.73960018
+  },
+  "sectors": [
+   44,
+   45,
+   46,
+   72
+  ],
+  "obs_ids": [
+   "68730262",
+   "71241632",
+   "71493034",
+   "198794484"
+  ],
+  "date_range_btjd": [
+   2500.361,
+   3285.585
+  ],
+  "n_points": 62314,
+  "noise_ppm": 4371.8,
+  "class": "False Positive",
+  "requires_followup": false,
+  "period": 0.8769945560267242,
+  "t0_btjd": 2500.497997395789,
+  "epoch_bjd": 2459500.498,
+  "duration_h": 2.4,
+  "depth_ppm": 1792.8,
+  "depth_err_ppm": 64.1,
+  "snr": 28.0,
+  "sde": 10.52,
+  "n_transits": 89,
+  "odd_even_sigma": 2.0,
+  "secondary_sigma": 17.25,
+  "vetting_flags": [
+   "Significant secondary eclipse \u2014 consistent with a self-luminous companion (binary star)"
+  ],
+  "radius_earth": 0.58,
+  "insolation_earth": 12.912,
+  "a_au": 0.00838,
+  "match": {
+   "status": "NOT IN CATALOGUES \u2014 candidate for follow-up (requires independent vetting before any claim)"
+  },
+  "figure": "/static/hunter/TIC203225829_s3.png",
+  "fp_reasons": [
+   "dip lasts 2.4 h but a planet can cross this star in at most 0.5 h",
+   "brightness waves by \u00b12219 ppm outside the dip at the same period (rotating starspots or ellipsoidal variation, not a transit)",
+   "the same period (or a multiple) recurs after masking (0.8784 / 0.8770 d): periodic variability"
+  ],
+  "t14_max_h": 0.49,
+  "out_of_transit_amp_ppm": 2218.7,
+  "checks_not_done": [
+   "pixel-level centroid / difference-image check",
+   "SIMBAD",
+   "ground-based follow-up"
+  ],
+  "analysed_utc": "2026-12-19T23:40:54Z",
+  "version": "BK-08 hunter 1.1"
+ },
+ {
+  "tic": 393584005,
+  "gaia_id": "Gaia DR3 3864615459886222464",
+  "ra": 162.7129640681676,
+  "dec": 6.804489538122279,
+  "dist_pc": 6.97,
+  "star": {
+   "teff": 3243.0,
+   "radius_rsun": 0.292927,
+   "logg": 4.93359995,
+   "mass_msun": 0.269,
+   "tmag": 8.97459984
+  },
+  "sectors": [
+   45,
+   46
+  ],
+  "obs_ids": [
+   "71248259",
+   "71499933"
+  ],
+  "date_range_btjd": [
+   2526.696,
+   2578.703
+  ],
+  "n_points": 32327,
+  "noise_ppm": 675.0,
+  "class": "False Positive",
+  "requires_followup": false,
+  "period": 13.610551483167898,
+  "t0_btjd": 2539.743544872639,
+  "epoch_bjd": 2459539.74354,
+  "duration_h": 1.44,
+  "depth_ppm": 2438.1,
+  "depth_err_ppm": 110.8,
+  "snr": 22.0,
+  "sde": 9.64,
+  "n_transits": 1,
+  "odd_even_sigma": 0.0,
+  "secondary_sigma": 0.08,
+  "vetting_flags": [
+   "Fewer than 2 transits observed \u2014 period not confirmed"
+  ],
+  "radius_earth": 1.58,
+  "insolation_earth": 1.649,
+  "a_au": 0.07202,
+  "match": {
+   "status": "NOT IN CATALOGUES \u2014 candidate for follow-up (requires independent vetting before any claim)"
+  },
+  "figure": "/static/hunter/TIC393584005_s1.png",
+  "fp_reasons": [
+   "period is within 4% of 13.7 d, a multiple of the TESS orbit (instrument systematics)"
+  ],
+  "t14_max_h": 2.06,
+  "out_of_transit_amp_ppm": 104.6,
+  "checks_not_done": [
+   "pixel-level centroid / difference-image check",
+   "SIMBAD",
+   "ground-based follow-up"
+  ],
+  "analysed_utc": "2026-12-19T23:43:50Z",
+  "version": "BK-08 hunter 1.1"
+ },
+ {
+  "tic": 277888583,
+  "gaia_id": "Gaia DR3 3855208897392952192",
+  "ra": 157.22878342623204,
+  "dec": 0.8377468877660948,
+  "dist_pc": 7.04,
+  "star": {
+   "teff": 3546.0,
+   "radius_rsun": 0.43300101,
+   "logg": 4.79671001,
+   "mass_msun": 0.428,
+   "tmag": 7.55839014
+  },
+  "sectors": [
+   46,
+   62,
+   72,
+   89
+  ],
+  "obs_ids": [
+   "71494046",
+   "124158972",
+   "198795327",
+   "252314816"
+  ],
+  "date_range_btjd": [
+   2553.326,
+   3745.471
+  ],
+  "n_points": 65729,
+  "noise_ppm": 330.5,
+  "class": "Independent Unverified Candidate",
+  "requires_followup": true,
+  "period": 12.398200442529557,
+  "t0_btjd": 2555.229876951847,
+  "epoch_bjd": 2459555.22988,
+  "duration_h": 0.72,
+  "depth_ppm": 421.0,
+  "depth_err_ppm": 29.0,
+  "snr": 14.5,
+  "sde": 9.92,
+  "n_transits": 5,
+  "odd_even_sigma": 0.12,
+  "secondary_sigma": -0.7,
+  "vetting_flags": [],
+  "radius_earth": 0.97,
+  "insolation_earth": 4.279,
+  "a_au": 0.07901,
+  "match": {
+   "status": "NOT IN CATALOGUES \u2014 candidate for follow-up (requires independent vetting before any claim)"
+  },
+  "figure": "/static/hunter/TIC277888583_s1.png",
+  "fp_reasons": [],
+  "t14_max_h": 2.46,
+  "out_of_transit_amp_ppm": 31.4,
+  "checks_not_done": [
+   "pixel-level centroid / difference-image check",
+   "SIMBAD",
+   "ground-based follow-up"
+  ],
+  "analysed_utc": "2026-12-19T23:44:26Z",
+  "version": "BK-08 hunter 1.1"
  }
 ]
