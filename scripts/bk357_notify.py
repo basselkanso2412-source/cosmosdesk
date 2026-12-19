@@ -149,7 +149,7 @@ def tess_card(f):
         <tr><td>Catalogues</td><td style="color:#e8edf5">{E(f.get('catalogues', ''))}</td></tr>
       </table>
       <p style="color:#9ba8c8;font-size:13px;margin:8px 0 0">📎 VSX submission draft attached:
-         <b>VSX_draft_TIC{f['tic']}.txt</b> · <a href="{SITE}/" style="color:#00d4ff">BK357 Discoveries tab</a></p>
+         <b>VSX_draft_TIC{f['tic']}.txt</b> · <a href="{SITE}/" style="color:#00d4ff">BK357 TESS Discoveries tab</a></p>
     </div>"""
 
 
