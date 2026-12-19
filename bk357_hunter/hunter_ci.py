@@ -46,7 +46,7 @@ sys.path.insert(0, HERE)
 DATA = os.path.join(ROOT, 'data', 'hunter')
 FIGS = os.path.join(ROOT, 'static', 'hunter')
 GAIA = os.path.join(HERE, 'gaia_mdwarfs_30pc.csv')
-VERSION = 'BK-08 hunter 1.0'
+VERSION = 'BK-08 hunter 1.1'
 R_EARTH_PER_SUN = 109.076
 
 
@@ -125,18 +125,59 @@ def figure(t_raw, f_raw, t, f, sig, path, title):
     fig.savefig(path, facecolor=fig.get_facecolor()); plt.close(fig)
 
 
-def classify(sig, archive_ok):
+TESS_ORBIT_D = 13.7
+
+
+def physics_flags(sig, star, t, f):
+    """Tests a planet transit must pass. Each failure is a reason, stated in words."""
+    reasons = []
+    P, dur = sig['period'], sig['duration']
+    # 1. duration: a planet cannot take longer to cross the star than geometry allows (Kepler III, b = 0)
+    if star.get('mass_msun') and star.get('radius_rsun'):
+        a_au = (star['mass_msun'] * (P / 365.25) ** 2) ** (1 / 3)
+        k = math.sqrt(max(sig['depth'], 0))
+        x = star['radius_rsun'] * 0.00465047 * (1 + k) / a_au
+        t_max = P / math.pi * math.asin(min(1.0, x))
+        sig['t14_max_h'] = round(t_max * 24, 2)
+        if dur > 1.5 * t_max:
+            reasons.append(f'dip lasts {dur * 24:.1f} h but a planet can cross this star in at most {t_max * 24:.1f} h')
+    else:
+        sig['t14_max_h'] = None
+    # 2. shape: outside the dip a transit light curve is flat; spots / ellipsoidal variation make it wave
+    ph = ((t - sig['t0']) / P + 0.5) % 1 - 0.5
+    out = np.abs(ph * P) > 1.5 * dur
+    edges = np.linspace(-0.5, 0.5, 41)
+    idx = np.digitize(ph[out], edges)
+    means = [np.mean(f[out][idx == i]) for i in range(1, len(edges)) if np.sum(idx == i) > 20]
+    if len(means) >= 10:
+        wave = (np.max(means) - np.min(means)) / 2
+        sig['out_of_transit_amp_ppm'] = round(float(wave * 1e6), 1)
+        if wave > 0.3 * sig['depth']:
+            reasons.append(f'brightness waves by ±{wave * 1e6:.0f} ppm outside the dip at the same period '
+                           '(rotating starspots or ellipsoidal variation, not a transit)')
+    # 3. TESS orbit systematics
+    for m in (0.5, 1, 2):
+        if abs(P / (TESS_ORBIT_D * m) - 1) < 0.04:
+            reasons.append(f'period is within 4% of {TESS_ORBIT_D * m:g} d, a multiple of the TESS orbit (instrument systematics)')
+    return reasons
+
+
+def classify(sig, archive_ok, star):
     st = sig['match']['status']
     if st.startswith('KNOWN PLANET'):
         return 'Confirmed Exoplanet'
     if st.startswith('KNOWN TOI'):
         return 'Published Candidate'
+    if sig['sde'] < 7:
+        return None                                   # not significant: noise, not reported
     flags = ' '.join(sig['vetting_flags']).lower()
-    if 'binary' in flags or 'secondary eclipse' in flags or sig['depth'] > 0.05:
+    if (sig.get('fp_reasons') or 'binary' in flags or 'secondary eclipse' in flags or sig['depth'] > 0.05):
         return 'False Positive'
-    if (archive_ok and sig['sde'] >= 9 and sig['n_transits'] >= 3 and not sig['vetting_flags']):
-        return 'Independent Unverified Candidate'
-    return None                               # not significant: not reported
+    if not (archive_ok and sig['sde'] >= 9 and sig['n_transits'] >= 3 and not sig['vetting_flags']):
+        return None
+    if not (star.get('mass_msun') and star.get('radius_rsun')):
+        return 'Requires Follow-up'                   # cannot test the transit duration without stellar parameters
+    return 'Independent Unverified Candidate'
 
 
 def analyse(tg, max_sectors=4, pmin=0.5, pmax=25.0):
@@ -195,19 +236,31 @@ def analyse(tg, max_sectors=4, pmin=0.5, pmax=25.0):
             sig['match'] = match(sig, arch)
             sig['iteration'] = it + 1
             sig.update(planet_numbers(sig, rec['star']))
-            sig['class'] = classify(sig, rec['archive_ok'])
-            if sig['class'] == 'Independent Unverified Candidate':
-                sig['requires_followup'] = True
-            if sig['class']:
-                fig = f'TIC{rec["tic"]}_s{it + 1}.png'
-                figure(t_raw, f_raw, t, f, sig, os.path.join(FIGS, fig),
-                       f'TIC {rec["tic"]} · {sig["class"]} · signal {it + 1}')
-                sig['figure'] = f'/static/hunter/{fig}'
+            sig['fp_reasons'] = physics_flags(sig, rec['star'], t, f)
             rec['signals'].append(sig)
             if sig['sde'] < 7:
                 break
             ph = ((t - sig['t0'] + 0.5 * sig['period']) % sig['period']) - 0.5 * sig['period']
             mask &= np.abs(ph) > sig['duration']
+        # 4. repeat test: a transit disappears once masked; variability keeps coming back at the same period
+        sg = rec['signals']
+        for i, x in enumerate(sg):
+            for y in sg[i + 1:]:
+                r = y['period'] / x['period']
+                if any(abs(r / m - 1) < 0.01 for m in (1, 2, 0.5, 3, 1 / 3)):
+                    for z in (x, y):
+                        why = f'the same period (or a multiple) recurs after masking ({x["period"]:.4f} / {y["period"]:.4f} d): periodic variability'
+                        if why not in z['fp_reasons']:
+                            z['fp_reasons'].append(why)
+        for sig in sg:
+            sig['class'] = classify(sig, rec['archive_ok'], rec['star'])
+            if sig['class'] in ('Independent Unverified Candidate', 'Requires Follow-up'):
+                sig['requires_followup'] = True
+            if sig['class']:
+                fig = f'TIC{rec["tic"]}_s{sig["iteration"]}.png'
+                figure(t_raw, f_raw, t, f, sig, os.path.join(FIGS, fig),
+                       f'TIC {rec["tic"]} · {sig["class"]} · signal {sig["iteration"]}')
+                sig['figure'] = f'/static/hunter/{fig}'
         rec['status'] = 'searched'
     except Exception as ex:
         rec['status'] = 'error'
@@ -274,6 +327,8 @@ def main():
                 'secondary_sigma': round(s.get('secondary_sigma', 0), 2), 'vetting_flags': s['vetting_flags'],
                 'radius_earth': s.get('radius_earth'), 'insolation_earth': s.get('insolation_earth'), 'a_au': s.get('a_au'),
                 'match': s['match'], 'figure': s.get('figure'),
+                'fp_reasons': s.get('fp_reasons', []), 't14_max_h': s.get('t14_max_h'),
+                'out_of_transit_amp_ppm': s.get('out_of_transit_amp_ppm'),
                 'checks_not_done': ['pixel-level centroid / difference-image check', 'SIMBAD', 'ground-based follow-up'],
                 'analysed_utc': r['analysed_utc'], 'version': r['version'],
             })

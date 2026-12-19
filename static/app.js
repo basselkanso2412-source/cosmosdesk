@@ -3338,8 +3338,8 @@ async function identifySky(ra, dec) {
 // BK-08 DISCOVERY HUNTER — results committed by the GitHub Actions worker
 // ══════════════════════════════════════════════════════════════════════════
 const HUNT_RAW = 'https://raw.githubusercontent.com/basselkanso2412-source/cosmosdesk/master';
-const HUNT_CLASSES = ['Independent Unverified Candidate', 'Published Candidate', 'Confirmed Exoplanet', 'False Positive'];
-const HUNT_CLS = { 'Independent Unverified Candidate': 'iuc', 'Published Candidate': 'pub', 'Confirmed Exoplanet': 'conf', 'False Positive': 'fp' };
+const HUNT_CLASSES = ['Independent Unverified Candidate', 'Requires Follow-up', 'Published Candidate', 'Confirmed Exoplanet', 'False Positive'];
+const HUNT_CLS = { 'Independent Unverified Candidate': 'iuc', 'Requires Follow-up': 'rfu', 'Published Candidate': 'pub', 'Confirmed Exoplanet': 'conf', 'False Positive': 'fp' };
 let hunt = { sum: null, sigs: [], filter: 'all' };
 
 async function initHunter() {
@@ -3415,6 +3415,9 @@ function huntCard(g) {
           <tr><th>Significance</th><td>SDE ${g.sde} · SNR ${g.snr} · ${g.n_transits} transits</td></tr>
           <tr><th>If a planet</th><td>${g.radius_earth ?? '?'} R⊕ · ${g.insolation_earth ?? '?'} × Earth's starlight</td></tr>
           <tr><th>FP checks</th><td>odd/even ${g.odd_even_sigma}σ · secondary ${g.secondary_sigma}σ${g.vetting_flags?.length ? ' · ' + g.vetting_flags.map(escHtml).join('; ') : ' · passed'}</td></tr>
+          ${g.fp_reasons?.length ? `<tr><th>Why rejected</th><td class="hunt-why">${g.fp_reasons.map(escHtml).join('<br>')}</td></tr>` : ''}
+          ${g.t14_max_h != null ? `<tr><th>Physics check</th><td>longest possible transit for this star ${g.t14_max_h} h · observed ${g.duration_h} h</td></tr>` : ''}
+          ${g.out_of_transit_amp_ppm != null ? `<tr><th>Shape check</th><td>out-of-dip variation ±${Math.round(g.out_of_transit_amp_ppm)} ppm (vs ${Math.round(g.depth_ppm)} ppm depth)</td></tr>` : ''}
           <tr><th>Not yet done</th><td>${(g.checks_not_done || []).map(escHtml).join(', ')}</td></tr>
           <tr><th>Catalogues</th><td>${escHtml(m.status || '')}${m.name ? ' · ' + escHtml(m.name) + ' (P ' + m.catalog_period + ' d)' : ''}</td></tr>
           <tr><th>Analysis</th><td>${escHtml(g.version || '')} · ${escHtml(g.analysed_utc || '')}</td></tr>
