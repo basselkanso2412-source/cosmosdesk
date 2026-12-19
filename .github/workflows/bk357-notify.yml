@@ -4,8 +4,8 @@ on:
   schedule:
     - cron: '17 */3 * * *'      # every 3 hours (UTC)
   workflow_dispatch: {}          # run manually from the Actions tab
-  workflow_run:                  # alert right after the TESS robots publish new finds
-    workflows: ["BK357 TESS robots"]
+  workflow_run:                  # alert right after the TESS robots or the BK-08 hunter publish new finds
+    workflows: ["BK357 TESS robots", "BK-08 Discovery Hunter"]
     types: [completed]
 
 concurrency:
