@@ -38,6 +38,8 @@ def exceptional(o):
     """Return the reason this object deserves an email, or None."""
     if o.get('pending'):
         return None
+    if o.get('moving') or o.get('one_night'):
+        return None                                   # likely / possibly an asteroid: wait for a second night
     v = o.get('vsx') or {}
     if not v.get('checked') or v.get('match'):
         return None
