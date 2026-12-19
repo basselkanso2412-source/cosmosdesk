@@ -148,6 +148,7 @@
       <button id="nav-finetune"  class="nav-btn" data-tab="finetune">Fine-Tuning Lab</button>
       <button id="nav-exo"       class="nav-btn nav-btn-exo" data-tab="exo">🤖 BK357 Astro Robots</button>
       <button id="nav-sky"       class="nav-btn nav-btn-exo" data-tab="sky">🛰️ Sky Scanner</button>
+      <button id="nav-tess"      class="nav-btn nav-btn-exo" data-tab="tess">🔭 TESS Discoveries</button>
       <button id="nav-media"     class="nav-btn" data-tab="media">Media</button>
       <button id="nav-articles"  class="nav-btn" data-tab="articles">Articles</button>
       <button id="nav-fallacies" class="nav-btn" data-tab="fallacies">Fallacy Spotter</button>
@@ -725,6 +726,32 @@
               <div class="exo-cite">How discoveries are actually made</div></div>
           </div>
         </section>
+      </div>
+    </div>
+
+    <!-- ── BK357 TESS DISCOVERIES ──────────────────────────────────────── -->
+    <div id="tess-panel" class="tab-panel">
+      <div class="exo-tab tess-tab">
+        <div class="panel-header exo-header">
+          <div class="exo-eyebrow"><span class="exo-live-dot"></span> Our own finds in NASA TESS data</div>
+          <h2>BK357 TESS Discoveries</h2>
+          <p>NASA's TESS satellite records the brightness of tens of thousands of stars every two minutes. The BK357 robots
+             read those light curves themselves, look for stars that dim on a schedule, check that the dimming comes from
+             the right star, and check every variable-star catalogue. What survives is listed here, with its status. A robot
+             candidate is not a discovery until a person has checked it and the AAVSO accepts it.</p>
+        </div>
+        <div class="tess-pipeline" id="tess-pipeline">
+          <div><b>1</b>Read TESS light curves<small>cool dwarfs, 2-min cadence</small></div>
+          <div><b>2</b>Find repeating eclipses<small>dips ≥ 2%, ≥ 3 times</small></div>
+          <div><b>3</b>Pixel check<small>is the dip on this star?</small></div>
+          <div><b>4</b>Catalogue check<small>VSX, Gaia, ASAS-SN, ATLAS, TESS EBs, TOIs</small></div>
+          <div><b>5</b>Human check → VSX<small>then it's official</small></div>
+        </div>
+        <div class="sky-status" id="tess-status"></div>
+        <div class="exo-gal-filter" id="tess-filters"></div>
+        <div class="tess-grid" id="tess-grid"><div class="exo-empty">Loading the robots' finds…</div></div>
+        <p class="tess-credit">Light curves and pixel data: NASA TESS mission (SPOC), MAST archive, Space Telescope Science Institute.
+          Catalogue checks: AAVSO VSX, VizieR (CDS), ExoFOP-TESS. Names on this page are TIC catalogue numbers; nicknames are informal.</p>
       </div>
     </div>
 

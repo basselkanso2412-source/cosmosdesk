@@ -184,6 +184,22 @@ def _sep_arcsec(a, b):
     return math.degrees(math.acos(max(-1, min(1, c)))) * 3600
 
 
+# ── Asteroid filter ─────────────────────────────────────────────────────────
+
+def flag_moving(obj, now):
+    """ZTF re-images each field every 1-3 nights. A real transient keeps being detected at the same spot;
+    an asteroid is detected a few times in one night and then has moved on. ALeRCE's API does not return
+    the solar-system match fields, so use the detection history instead."""
+    span = obj['lastmjd'] - obj['firstmjd']
+    if obj.get('ndet', 0) >= 1 and span < 0.3:
+        quiet = now - obj['lastmjd']
+        if quiet > 2:
+            obj['moving'] = (f"all {obj['ndet']} detections within {span * 24:.1f} h on one night, "
+                             f"none in the {quiet:.0f} days since")
+        else:
+            obj['one_night'] = True
+
+
 # ── Scoring ─────────────────────────────────────────────────────────────────
 
 def score(obj, hunt, now):
@@ -203,13 +219,19 @@ def score(obj, hunt, now):
         s += 1; why.append('still brightening +1')
     if obj.get('vsx', {}).get('match'):
         s -= 3; why.append('coincides with a known VSX variable −3')
+    if obj.get('moving'):
+        s -= 4; why.append('likely asteroid (all detections on one night, nothing since) −4')
+    elif obj.get('one_night'):
+        why.append('seen on one night only so far: could still be an asteroid')
     tns = obj.get('tns')
     if tns is not None:
         if tns.get('match') is False:
             s += 1; why.append('not yet in the IAU Transient Name Server +1')
         elif tns.get('type'):
             why.append(f'already classified on TNS as {tns["type"]}')
-    obj['score'] = round(s * (0.5 + obj['prob'] / 2), 2)   # weight by classifier confidence
+    if obj.get('tns_class'):
+        why.append('TNS classification replaces the machine-learning guess')
+    obj['score'] = round(max(s, 0) * (0.5 + obj['prob'] / 2), 2)   # weight by classifier confidence
     obj['score_why'] = why
     return obj
 
@@ -270,6 +292,9 @@ def run_scan(budget_s=50):
                             ('name', 'type', 'redshift', 'host', 'disc_date', 'disc_mag', 'reporters')}}
             else:
                 o['tns'] = {'match': False}
+        flag_moving(o, now)
+        if (o.get('tns') or {}).get('type'):
+            o['tns_class'] = o['tns']['type']
         score(o, hunts[o['hunt']], now)
         o['hunt_label'] = hunts[o['hunt']]['label']
         o['hunt_why'] = hunts[o['hunt']]['why']

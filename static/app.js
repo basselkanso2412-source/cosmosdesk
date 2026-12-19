@@ -266,6 +266,7 @@ function switchTab(tab) {
   if (tab === 'finetune')      initFineTune();
   if (tab === 'exo')           initExo();
   if (tab === 'sky')           initSky();
+  if (tab === 'tess')          initTess();
   if (tab === 'media')         initMedia();
   if (tab === 'articles')      initArticles();
   if (tab === 'fallacies')     initFallacies();
@@ -2924,7 +2925,7 @@ function renderSkyStatus() {
     <div class="sky-src-row">
       ${ok(true, 'ZTF via ALeRCE', 'live alerts + ML classes')}
       ${ok(true, 'AAVSO VSX', 'known-variable check')}
-      ${ok(d.tns_connected, 'IAU TNS', d.tns_connected ? `${d.tns_count} recent transients cross-checked` : 'not connected: needs a TNS bot ID')}
+      ${ok(d.tns_connected, 'IAU TNS', d.tns_connected ? `${d.tns_count} recent transients cross-checked` : 'not connected yet (site owner: set TNS_ID and TNS_NAME)')}
     </div>
     <div class="sky-meta">Scan ${escHtml(d.generated_utc)} · MJD ${d.mjd} · ${d.objects.length} objects on the robots' list
       ${d.errors.length ? `· <span class="exo-warn">${d.errors.map(escHtml).join(', ')}</span>` : ''}</div>`;
@@ -2983,7 +2984,10 @@ function skyCardHTML(o) {
           <div class="sky-score" title="${escHtml(o.score_why.join(' · '))}">${o.score.toFixed(1)}<small>BK357</small></div>
         </div>
         <div class="exo-badges">
-          <span class="exo-zone z-cons">${escHtml(o.cls)} · ${(o.prob * 100).toFixed(0)}%</span>
+          ${o.tns_class ? `<span class="exo-zone z-cons" title="Official classification from the IAU Transient Name Server">TNS: ${escHtml(o.tns_class)}</span>
+            <span class="exo-size" title="Machine-learning guess, superseded by TNS">ML guess ${escHtml(o.cls)}</span>`
+            : `<span class="exo-zone z-cons">${escHtml(o.cls)} · ${(o.prob * 100).toFixed(0)}%</span>`}
+          ${o.moving ? `<span class="sky-chk bad" title="${escHtml(o.moving)}">☄️ likely asteroid</span>` : ''}
           <span class="exo-size">${o.age_days < 1 ? (o.age_days * 24).toFixed(0) + ' h' : o.age_days.toFixed(1) + ' d'} old</span>
           <span class="exo-size">${o.ndet} detections</span>
           ${o.pending ? '<span class="exo-cand-flag inline" title="Brightness and VSX check arrive on the next refresh">details pending</span>' : ''}
@@ -3102,4 +3106,105 @@ function setSkyTour(on) {
   const step = () => { skyTrack(top[skyMap.idx % top.length], true); skyMap.idx++; };
   step();
   skyMap.tourTimer = setInterval(step, 14000);   // time for the survey tiles to stream in
+}
+
+
+// ── BK357 TESS Discoveries ──────────────────────────────────────────────────
+const TESS_STATUS = {
+  accepted:        { label: '✅ Accepted by AAVSO VSX', cls: 'good' },
+  submitted:       { label: '📨 Submitted to VSX', cls: 'info' },
+  checked:         { label: '🔎 Checked by BK357', cls: 'info' },
+  robot_candidate: { label: '🤖 Robot candidate', cls: 'unk' },
+  rejected:        { label: '✖ Rejected after checks', cls: 'bad' },
+};
+let tess = { data: null, filter: 'all' };
+
+function initTess() {
+  const panel = document.getElementById('tess-panel');
+  if (panel.dataset.init) return;
+  panel.dataset.init = '1';
+  document.getElementById('tess-filters').addEventListener('click', e => {
+    const b = e.target.closest('.exo-chip');
+    if (!b) return;
+    tess.filter = b.dataset.status;
+    document.querySelectorAll('#tess-filters .exo-chip').forEach(x => x.classList.toggle('active', x === b));
+    renderTessGrid();
+  });
+  loadTess();
+}
+
+async function loadTess() {
+  try {
+    const res = await fetch('/api/tess/discoveries');
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || res.status);
+    tess.data = d;
+  } catch (err) {
+    document.getElementById('tess-grid').innerHTML =
+      `<div class="exo-empty">Could not load the finds: ${escHtml(String(err.message || err))}</div>`;
+    return;
+  }
+  const d = tess.data, runs = d.runs || [], last = runs[runs.length - 1];
+  document.getElementById('tess-status').innerHTML = `
+    <div class="sky-meta">${d.finds.length} stars on the list · updated ${escHtml(d.updated_utc || '')}
+      ${last ? `· last robot run: TESS Sector ${last.sector} on ${escHtml(last.utc)} UTC: ${last.stars_searched} stars searched, ${last.eclipse_hits} eclipse hits, ${last.not_in_catalogues} not in any catalogue, ${last.added} added` : '· robots run automatically every few days'}</div>`;
+  const counts = {};
+  d.finds.forEach(f => { counts[f.status] = (counts[f.status] || 0) + 1; });
+  document.getElementById('tess-filters').innerHTML =
+    `<button class="exo-chip active" data-status="all">All (${d.finds.length})</button>` +
+    Object.keys(TESS_STATUS).filter(k => counts[k]).map(k =>
+      `<button class="exo-chip" data-status="${k}">${TESS_STATUS[k].label} (${counts[k]})</button>`).join('');
+  renderTessGrid();
+}
+
+function tessCardHTML(f) {
+  const st = TESS_STATUS[f.status] || { label: f.status, cls: 'unk' };
+  const num = (v, unit, dig = 2) => v == null ? '—' : `${Number(v).toFixed(dig)}${unit}`;
+  const imgs = (f.images || []).map(u =>
+    `<a href="${escHtml(u)}" target="_blank" rel="noopener"><img src="${escHtml(u)}" alt="TESS data for ${escHtml(f.name)}" loading="lazy"></a>`).join('');
+  const coord = `${f.ra.toFixed(5)} ${f.dec >= 0 ? '+' : ''}${f.dec.toFixed(5)}`;
+  return `
+    <article class="sky-card tess-card ${f.status === 'robot_candidate' ? 'is-cand' : ''}">
+      <div class="tess-imgs">${imgs}</div>
+      <div class="sky-body">
+        <div class="sky-top">
+          <div>
+            <div class="sky-oid">${escHtml(f.name)}${f.nickname ? ` <span class="tess-nick">“${escHtml(f.nickname)}”</span>` : ''}</div>
+            <div class="sky-hunt">${escHtml(f.kind)}</div>
+          </div>
+        </div>
+        <div class="exo-badges">
+          <span class="sky-chk ${st.cls}">${st.label}</span>
+          ${f.found_utc ? `<span class="exo-size">flagged ${escHtml(f.found_utc)}</span>` : ''}
+        </div>
+        <div class="exo-stats sky-stats">
+          <div><b>${num(f.period_d, ' d', 4)}</b><span>period</span></div>
+          <div><b>${f.depth_pct != null ? f.depth_pct + '%' : '—'}</b><span>dip depth</span></div>
+          <div><b>${num(f.tmag, '', 1)}</b><span>TESS mag</span></div>
+          <div><b>${f.distance_pc ? Math.round(f.distance_pc) + ' pc' : '—'}</b><span>distance</span></div>
+        </div>
+        <p class="tess-summary">${escHtml(f.summary || '')}</p>
+        <div class="sky-checks">
+          <span class="sky-chk good">Pixel check: ${escHtml(f.pixel_check || 'pending')}</span>
+          <span class="sky-chk info">Catalogues: ${escHtml(f.catalogues || 'pending')}</span>
+          ${f.status_note ? `<span class="sky-chk unk">Next step: ${escHtml(f.status_note)}</span>` : ''}
+        </div>
+        <details class="sky-why"><summary>IDs and position</summary>
+          <p class="sky-coord">RA/Dec ${coord}° (J2000)${(f.other_ids || []).length ? ' · ' + f.other_ids.map(escHtml).join(' · ') : ''}
+          ${(f.sectors || []).length ? '<br>TESS sectors: ' + f.sectors.join(', ') : ''}</p></details>
+        <div class="sky-links">
+          <a class="exo-link" href="https://exofop.ipac.caltech.edu/tess/target.php?id=${f.tic}" target="_blank" rel="noopener">ExoFOP ↗</a>
+          <a class="exo-link" href="https://vsx.aavso.org/index.php?view=results.get&coords=${encodeURIComponent(coord)}&format=d&size=30&unit=3" target="_blank" rel="noopener">VSX ↗</a>
+          <a class="exo-link" href="https://simbad.cds.unistra.fr/simbad/sim-coo?Coord=${encodeURIComponent(coord)}&Radius=10&Radius.unit=arcsec" target="_blank" rel="noopener">SIMBAD ↗</a>
+          <a class="exo-link" href="https://mast.stsci.edu/portal/Mashup/Clients/Mast/Portal.html?searchQuery=${encodeURIComponent('TIC ' + f.tic)}" target="_blank" rel="noopener">MAST ↗</a>
+        </div>
+      </div>
+    </article>`;
+}
+
+function renderTessGrid() {
+  const list = tess.data.finds.filter(f => tess.filter === 'all' || f.status === tess.filter);
+  document.getElementById('tess-grid').innerHTML = list.length
+    ? list.map(tessCardHTML).join('')
+    : '<div class="exo-empty">Nothing here yet.</div>';
 }

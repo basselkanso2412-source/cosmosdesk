@@ -1,0 +1,41 @@
+name: BK357 TESS robots
+
+# Searches the newest TESS sector for eclipsing binaries no catalogue lists,
+# then commits data/tess_discoveries.json and the figures so the website shows them.
+on:
+  schedule:
+    - cron: '17 3 */9 * *'        # every ~9 days (a TESS sector lasts ~27 days)
+  workflow_dispatch:
+    inputs:
+      sector:
+        description: 'TESS sector to search (0 = newest on MAST)'
+        default: '0'
+      max_stars:
+        description: 'Brightest N cool dwarfs to search'
+        default: '3000'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tess-robots
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r tess_robots/requirements.txt
+      - name: Search one sector
+        run: python -m tess_robots.robot --sector "${{ github.event.inputs.sector || '0' }}" --max-stars "${{ github.event.inputs.max_stars || '3000' }}"
+      - name: Commit new robot candidates
+        run: |
+          git config user.name "BK357 TESS robots"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/tess_discoveries.json static/tess
+          git diff --cached --quiet || (git commit -m "TESS robots: sector scan results" && git push)
