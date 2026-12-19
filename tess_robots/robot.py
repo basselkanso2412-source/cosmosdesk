@@ -129,6 +129,16 @@ def find_eclipses(tic, info, url, sector):
     res = bls.power(periods, [0.04, 0.08, 0.12, 0.2], objective='snr')
     i = int(np.argmax(res.power))
     P, t0 = float(res.period[i]), float(res.transit_time[i])
+    # Two similar eclipses per orbit make the search lock onto half the true period.
+    # Fold on 2P: if the odd and even eclipses differ in depth, the true period is 2P.
+    def depth_at(phase0, per):
+        w = np.abs((((t - t0) / per - phase0) + 0.5) % 1 - 0.5) * per < 0.02
+        return (-np.median(r[w]), 1.4826 * np.median(np.abs(r[w] - np.median(r[w]))) / np.sqrt(w.sum())) if w.sum() > 5 else (0, 1)
+    (d1, e1), (d2, e2) = depth_at(0, 2 * P), depth_at(0.5, 2 * P)
+    if abs(d1 - d2) > max(5 * np.hypot(e1, e2), 0.1 * max(d1, d2)) and 2 * P < span:
+        P = 2 * P
+        if d2 > d1:
+            t0 += P / 2
     ph = ((t - t0) / P + 0.5) % 1 - 0.5
     sec = []
     for c in np.arange(0.25, 0.751, 0.005):
@@ -141,6 +151,20 @@ def find_eclipses(tic, info, url, sector):
 
 
 # ── 3. Catalogue check ──────────────────────────────────────────────────────
+
+def vizier_count(query):
+    """Rows VizieR returns for a query, or 'ERR'. A refusal (e.g. 'Too many requests') has no #RESOURCE header
+    and must never be read as zero matches."""
+    for i in range(5):
+        try:
+            txt = S.get(f'{VIZIER}?{query}', timeout=90).text
+            if '#RESOURCE' in txt or '#Table' in txt:
+                return sum(1 for l in txt.splitlines() if l.strip() and l.strip()[0].isdigit() and '\t' in l)
+        except Exception:
+            pass
+        time.sleep(15 * (i + 1))
+    return 'ERR'
+
 
 def catalogue_check(c):
     ra, de = c['ra'], c['dec']
@@ -156,17 +180,14 @@ def catalogue_check(c):
         res['VSX'] = 'ERR'
     pos = f"{ra:.6f}{'+' if de >= 0 else ''}{de:.6f}"
     for name, src in CATS.items():
-        try:
-            txt = get(f'{VIZIER}?-source={urllib.parse.quote(src)}&-c={urllib.parse.quote(pos)}&-c.rs=15').text
-            if 'Error=' in txt:
-                res[name] = 'ERR'; continue
-            rows = [l for l in txt.splitlines() if l.strip() and l.strip()[0].isdigit() and '\t' in l]
-            res[name] = len(rows)
-        except Exception:
-            res[name] = 'ERR'
+        res[name] = vizier_count(f'-source={urllib.parse.quote(src)}&-c={urllib.parse.quote(pos)}&-c.rs=15')
+    # Exact TIC lookup as well: a high-proper-motion star can sit outside a small cone.
+    res['TESS EB catalogue (TIC)'] = vizier_count(f"-source=J/ApJS/258/16/tess-ebs&TIC={c['tic']:010d}")
+    # Kostov 2025 ML list holds IDs only (no period, not vetted): recorded, but it does not make a star "known".
+    c['kostov_ml_list'] = vizier_count(f'-source=J/ApJS/279/50/table2&-c={urllib.parse.quote(pos)}&-c.rs=10')
     try:
         toi = get(f"https://exofop.ipac.caltech.edu/tess/target.php?id={c['tic']}&json").json()
-        res['TOI'] = len(toi.get('tois') or [])
+        res['TOI'] = len(toi.get('tois') or []) + len(toi.get('ctois') or [])
     except Exception:
         res['TOI'] = 'ERR'
     c['catalogues'] = res
@@ -216,8 +237,16 @@ def pixel_check(c, tp_url, fig_path):
             sep = 3600 * np.hypot((s['ra'] - c['ra']) * np.cos(np.radians(c['dec'])), s['dec'] - c['dec'])
             stars.append(dict(G=round(s['phot_g_mean_mag'], 2), sep=round(float(sep), 1), x=x, y=y,
                               dip=float(D[yi, xi]), gaia=str(s.get('source_id') or s.get('designation', ''))))
-    tgt = [s for s in stars if s['sep'] < 2]
-    others = [s for s in stars if s['sep'] >= 21]                    # at least one TESS pixel away
+    # The TIC position is for epoch 2000; a nearby star can have moved several arcsec since, so take the
+    # closest Gaia star within 10 arcsec as the target and measure neighbours from it.
+    near = sorted((s for s in stars if s['sep'] < 10), key=lambda s: s['sep'])
+    tgt = near[:1]
+    if tgt:
+        t0s = tgt[0]
+        for s in stars:
+            s['dt'] = np.hypot(s['x'] - t0s['x'], s['y'] - t0s['y'])
+            s['is_target'] = s is t0s
+    others = [s for s in stars if tgt and s['dt'] >= 1.0]            # at least one TESS pixel away
     if not tgt:
         verdict = 'unchecked'
     elif not others or tgt[0]['dip'] > 1.5 * max(s['dip'] for s in others):
@@ -231,7 +260,7 @@ def pixel_check(c, tp_url, fig_path):
         im = a.imshow(img, origin='lower', cmap='viridis'); plt.colorbar(im, ax=a, fraction=0.046)
         a.contour(ap, levels=[0.5], colors='w', linewidths=1)
         for s in stars:
-            col = 'red' if s['sep'] < 2 else 'orange'
+            col = 'red' if s.get('is_target') else 'orange'
             a.plot(s['x'], s['y'], 'x', color=col, ms=9, mew=2)
             if a is ax[1]:
                 a.annotate(f"G{s['G']:.1f}", (s['x'], s['y']), color=col, fontsize=7)
@@ -275,8 +304,7 @@ def run(sector, max_stars):
                 log(f'  light curves searched: {n + 1}/{len(futs)}, eclipse hits {len(hits)}')
     hits = [h for h in hits if h['tic'] not in known]
     log(f'  {len(hits)} new eclipse hits; checking catalogues')
-    with cf.ThreadPoolExecutor(4) as ex:
-        hits = list(ex.map(catalogue_check, hits))
+    hits = [catalogue_check(h) for h in hits]          # one at a time: VizieR rate-limits parallel queries
     fresh = [h for h in hits if h['catalogue_verdict'] == 'not_listed']
     log(f'  {len(fresh)} not in any catalogue checked; pixel checks')
     tp_urls = sector_urls(sector, 'tp') if fresh else {}
@@ -307,7 +335,8 @@ def run(sector, max_stars):
                         'Found automatically; not yet looked at by a person.'),
             'pixel_check': (f"Robot pixel check: dip on the target pixel ({c['pixel']['target_dip']} e/s) "
                             f"vs at most {c['pixel']['max_neighbour_dip']} e/s on neighbours."),
-            'catalogues': 'Robot check: not in VSX, ' + ', '.join(CATS) + ' or the TOI list.',
+            'catalogues': ('Robot check: not in VSX, ' + ', '.join(CATS) + ' or the TOI list. SIMBAD not checked.'
+                           + (' Its position is in the Kostov et al. 2025 ML target list (ID only).' if c.get('kostov_ml_list') else '')),
             'catalogue_detail': c['catalogues'],
             'status': 'robot_candidate', 'status_note': 'Needs a human check (other sectors, SIMBAD, period).',
             'found_by': 'BK357 CosmosDesk robots',
