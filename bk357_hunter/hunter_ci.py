@@ -1,0 +1,303 @@
+"""
+BK-08 DISCOVERY HUNTER — autonomous blind transit search for planets nobody has reported.
+
+Runs on GitHub Actions on a schedule. Each run takes the next unsearched stars from the Gaia DR3
+list of the ~3,000 nearest red dwarfs (nearest first), and for each one:
+
+  1. finds its TESS 2-min SPOC light curves on MAST (position propagated to the J2000 TIC epoch)
+  2. downloads the calibrated FITS light curves (up to 4 sectors, most recent first) and combines them
+  3. drops flagged cadences, removes flares/cosmic rays (upward outliers only), detrends (~1-day window)
+  4. Box Least Squares search 0.5–25 d, iterative (masks each signal and searches again, up to 3)
+  5. vets each signal: SDE ≥ 9, ≥ 3 transits, odd/even depth test, secondary-eclipse test, depth ≤ 5 %
+  6. estimates planet radius (√depth × R★) and stellar flux from the TIC stellar parameters
+  7. ONLY THEN cross-matches the NASA Exoplanet Archive (confirmed planets) and the TOI list
+
+Classes (never "discovery"):
+  Confirmed Exoplanet            — matches a confirmed planet (pipeline validation)
+  Published Candidate            — matches a TOI
+  Independent Unverified Candidate — passes vetting and matches nothing: needs follow-up
+  False Positive                 — fails the eclipsing-binary tests
+Every Independent Unverified Candidate is also "Requires Follow-up".
+
+Persistent state lives in the repo (data/hunter/), so no star is searched twice and the history
+survives deployments. Figures go to static/hunter/.
+
+Usage: python bk357_hunter/hunter_ci.py --n 40 --workers 4
+"""
+
+import argparse
+import csv
+import json
+import math
+import os
+import sys
+import time
+import traceback
+import warnings
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from datetime import datetime, timezone
+
+import numpy as np
+
+warnings.filterwarnings('ignore')
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+DATA = os.path.join(ROOT, 'data', 'hunter')
+FIGS = os.path.join(ROOT, 'static', 'hunter')
+GAIA = os.path.join(HERE, 'gaia_mdwarfs_30pc.csv')
+VERSION = 'BK-08 hunter 1.0'
+R_EARTH_PER_SUN = 109.076
+
+
+def targets():
+    rows = list(csv.DictReader(open(GAIA)))
+    out = []
+    for r in rows:
+        ra, dec = float(r['ra']), float(r['dec'])
+        dt = 2000.0 - 2016.0      # Gaia DR3 epoch → J2000 epoch of TIC coordinates on MAST
+        out.append({'id': 'Gaia DR3 ' + r['source_id'], 'ra': ra, 'dec': dec,
+                    'ra2000': ra + float(r['pmra']) / 3.6e6 * dt / math.cos(math.radians(dec)),
+                    'dec2000': dec + float(r['pmdec']) / 3.6e6 * dt,
+                    'dist_pc': round(1000 / float(r['parallax']), 2), 'G': float(r['phot_g_mean_mag'])})
+    out.sort(key=lambda x: x['dist_pc'])
+    return out
+
+
+def retry(fn, tries=4, wait=20):
+    for k in range(tries):
+        try:
+            return fn()
+        except Exception:
+            if k == tries - 1:
+                raise
+            time.sleep(wait * (k + 1))
+
+
+def stellar(meta):
+    g = lambda k: (float(meta[k]) if meta.get(k) not in (None, '') and np.isfinite(float(meta[k])) else None)
+    teff, rad, logg = g('TEFF'), g('RADIUS'), g('LOGG')
+    mass = 10 ** (logg - 4.438) * rad ** 2 if (logg and rad) else None
+    return {'teff': teff, 'radius_rsun': rad, 'logg': logg, 'mass_msun': round(mass, 3) if mass else None,
+            'tmag': g('TESSMAG')}
+
+
+def planet_numbers(sig, st):
+    out = {}
+    if st['radius_rsun'] and sig['depth'] > 0:
+        out['radius_earth'] = round(math.sqrt(sig['depth']) * st['radius_rsun'] * R_EARTH_PER_SUN, 2)
+    if st['mass_msun'] and st['teff'] and st['radius_rsun']:
+        a_au = (st['mass_msun'] * (sig['period'] / 365.25) ** 2) ** (1 / 3)
+        lum = st['radius_rsun'] ** 2 * (st['teff'] / 5772) ** 4
+        out['a_au'] = round(a_au, 5)
+        out['insolation_earth'] = round(lum / a_au ** 2, 3)
+    return out
+
+
+def figure(t_raw, f_raw, t, f, sig, path, title):
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    P, t0, dur = sig['period'], sig['t0'], sig['duration']
+    fig, ax = plt.subplots(3, 1, figsize=(10, 9), dpi=100)
+    fig.patch.set_facecolor('#030712')
+    for a in ax:
+        a.set_facecolor('#030712'); a.tick_params(colors='#9ba8c8')
+        for s in a.spines.values(): s.set_color('#1e2d55')
+    ax[0].plot(t_raw, f_raw, ',', color='#5a6888'); ax[0].set_title('Raw PDCSAP flux (normalised)', color='#e8edf5', fontsize=10)
+    ax[1].plot(t, f, ',', color='#9ba8c8')
+    tt = t0 + P * np.arange(np.ceil((t.min() - t0) / P), np.floor((t.max() - t0) / P) + 1)
+    for x in tt: ax[1].axvline(x, color='#4ade80', lw=0.5, alpha=0.5)
+    ax[1].set_title('Detrended flux · green = predicted transits', color='#e8edf5', fontsize=10)
+    ph = ((t - t0 + 0.5 * P) % P - 0.5 * P) * 24
+    win = max(3 * dur * 24, 2)
+    m = np.abs(ph) < win
+    ax[2].plot(ph[m], (f[m] - 1) * 1e6, '.', ms=2, color='#5a6888')
+    edges = np.linspace(-win, win, 41)
+    idx = np.digitize(ph[m], edges)
+    bx = [ph[m][idx == i].mean() for i in range(1, len(edges)) if np.any(idx == i)]
+    by = [((f[m] - 1) * 1e6)[idx == i].mean() for i in range(1, len(edges)) if np.any(idx == i)]
+    ax[2].plot(bx, by, 'o-', color='#00d4ff', ms=4)
+    ax[2].set_xlabel('Hours from mid-transit', color='#9ba8c8'); ax[2].set_ylabel('ppm', color='#9ba8c8')
+    ax[2].set_title(f'Phase-folded: P = {P:.5f} d, depth {sig["depth"] * 1e6:.0f} ppm, SDE {sig["sde"]:.1f}',
+                    color='#e8edf5', fontsize=10)
+    fig.suptitle(title, color='#e8edf5'); fig.tight_layout()
+    fig.savefig(path, facecolor=fig.get_facecolor()); plt.close(fig)
+
+
+def classify(sig, archive_ok):
+    st = sig['match']['status']
+    if st.startswith('KNOWN PLANET'):
+        return 'Confirmed Exoplanet'
+    if st.startswith('KNOWN TOI'):
+        return 'Published Candidate'
+    flags = ' '.join(sig['vetting_flags']).lower()
+    if 'binary' in flags or 'secondary eclipse' in flags or sig['depth'] > 0.05:
+        return 'False Positive'
+    if (archive_ok and sig['sde'] >= 9 and sig['n_transits'] >= 3 and not sig['vetting_flags']):
+        return 'Independent Unverified Candidate'
+    return None                               # not significant: not reported
+
+
+def analyse(tg, max_sectors=4, pmin=0.5, pmax=25.0):
+    import lightkurve as lk
+    import astropy.units as u
+    from astropy.coordinates import SkyCoord
+    from hunt import bls_search, vet, archive_lookup, match
+
+    rec = {'id': tg['id'], 'ra': tg['ra'], 'dec': tg['dec'], 'dist_pc': tg['dist_pc'], 'signals': [],
+           'analysed_utc': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'version': VERSION}
+    t_start = time.time()
+    try:
+        c = SkyCoord(tg['ra2000'] * u.deg, tg['dec2000'] * u.deg)
+        sr = retry(lambda: lk.search_lightcurve(c, radius=12 * u.arcsec, mission='TESS', author='SPOC', exptime=120))
+        if len(sr) == 0:
+            rec['status'] = 'no 2-min TESS data'
+            return rec
+        closest = sr.table[np.argmin(sr.table['distance'])]['target_name']
+        sr = sr[sr.table['target_name'] == closest]
+        rec['tic'] = int(closest)
+        sr = sr[-max_sectors:]
+        lcs = retry(lambda: sr.download_all(quality_bitmask='default'))
+        rec['sectors'] = sorted(int(x.meta.get('SECTOR')) for x in lcs)
+        rec['obs_ids'] = [str(x) for x in sr.table['obsid']] if 'obsid' in sr.table.colnames else []
+        rec['star'] = stellar(lcs[0].meta)
+        lc = lcs.stitch().remove_nans().remove_outliers(sigma_upper=4, sigma_lower=1e9)
+        t_raw, f_raw = lc.time.value, lc.normalize().flux.value
+        rec['date_range_btjd'] = [round(float(t_raw.min()), 3), round(float(t_raw.max()), 3)]
+        flat = lc.flatten(window_length=721, polyorder=2, break_tolerance=10)
+        t, f, e = flat.time.value, flat.flux.value, flat.flux_err.value
+        ok = np.isfinite(f) & np.isfinite(e) & (e > 0)
+        t, f, e = t[ok], f[ok], e[ok]
+        rec['n_points'] = int(len(t))
+        rec['noise_ppm'] = round(float(1.4826 * np.median(np.abs(f - np.median(f))) * 1e6), 1)
+        if len(t) < 2000:
+            rec['status'] = 'too few good points'
+            return rec
+
+        arch = archive_lookup(str(rec['tic']), tg['ra'], tg['dec'])
+        for k in range(2):
+            if arch.get('ok'):
+                break
+            time.sleep(15)
+            arch = archive_lookup(str(rec['tic']), tg['ra'], tg['dec'])
+        rec['archive_ok'] = bool(arch.get('ok'))
+        rec['known'] = [p['pl_name'] for p in arch['confirmed']] + ['TOI-' + str(p['toi']) for p in arch['toi']]
+
+        mask = np.ones(len(t), bool)
+        for it in range(3):
+            tt, ff, ee = t[mask], f[mask], e[mask]
+            pm = min(pmax, (tt.max() - tt.min()) / 3)
+            if pm <= pmin * 2:
+                break
+            sig, _ = bls_search(tt, ff, ee, pmin, pm)
+            sig = vet(sig)
+            sig['match'] = match(sig, arch)
+            sig['iteration'] = it + 1
+            sig.update(planet_numbers(sig, rec['star']))
+            sig['class'] = classify(sig, rec['archive_ok'])
+            if sig['class'] == 'Independent Unverified Candidate':
+                sig['requires_followup'] = True
+            if sig['class']:
+                fig = f'TIC{rec["tic"]}_s{it + 1}.png'
+                figure(t_raw, f_raw, t, f, sig, os.path.join(FIGS, fig),
+                       f'TIC {rec["tic"]} · {sig["class"]} · signal {it + 1}')
+                sig['figure'] = f'/static/hunter/{fig}'
+            rec['signals'].append(sig)
+            if sig['sde'] < 7:
+                break
+            ph = ((t - sig['t0'] + 0.5 * sig['period']) % sig['period']) - 0.5 * sig['period']
+            mask &= np.abs(ph) > sig['duration']
+        rec['status'] = 'searched'
+    except Exception as ex:
+        rec['status'] = 'error'
+        rec['error'] = f'{type(ex).__name__}: {str(ex)[:300]}'
+        rec['trace'] = traceback.format_exc()[-600:]
+    rec['seconds'] = round(time.time() - t_start, 1)
+    return rec
+
+
+def main():
+    sys.stdout.reconfigure(encoding='utf-8')
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--n', type=int, default=40)
+    ap.add_argument('--workers', type=int, default=4)
+    ap.add_argument('--only', help='comma-separated Gaia DR3 ids (testing)')
+    a = ap.parse_args()
+    os.makedirs(DATA, exist_ok=True); os.makedirs(FIGS, exist_ok=True)
+    proc_path = os.path.join(DATA, 'processed.json')
+    sig_path = os.path.join(DATA, 'signals.json')
+    run_path = os.path.join(DATA, 'runs.json')
+    processed = json.load(open(proc_path)) if os.path.exists(proc_path) else {}
+    signals = json.load(open(sig_path)) if os.path.exists(sig_path) else []
+    runs = json.load(open(run_path)) if os.path.exists(run_path) else []
+
+    all_t = targets()
+    if a.only:
+        want = {'Gaia DR3 ' + x.strip() for x in a.only.split(',')}
+        todo = [t for t in all_t if t['id'] in want]
+    else:
+        # skip done stars; retry errors (network) but not more than 3 times
+        todo = [t for t in all_t if t['id'] not in processed
+                or (processed[t['id']].get('status') == 'error' and processed[t['id']].get('attempts', 1) < 3)][:a.n]
+    started = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    print(f'{VERSION}: {len(todo)} stars this run · {len(processed)} already searched of {len(all_t)}', flush=True)
+
+    results = []
+    with ProcessPoolExecutor(max_workers=a.workers) as ex:
+        futs = [ex.submit(analyse, tg) for tg in todo]
+        for i, fu in enumerate(as_completed(futs), 1):
+            r = fu.result()
+            results.append(r)
+            tops = [f"{s['class']} P={s['period']:.4f}d SDE={s['sde']:.1f}" for s in r['signals'] if s.get('class')]
+            print(f"[{i}/{len(todo)}] {r['id']} TIC {r.get('tic', '?')} {r['status']} {r.get('sectors', '')} "
+                  f"{r.get('error', '')} {tops}", flush=True)
+
+    for r in results:
+        prev = processed.get(r['id'], {})
+        processed[r['id']] = {k: r.get(k) for k in ('tic', 'status', 'sectors', 'n_points', 'noise_ppm', 'dist_pc',
+                                                     'analysed_utc', 'error', 'known', 'archive_ok')}
+        processed[r['id']]['attempts'] = prev.get('attempts', 0) + 1
+        for s in r['signals']:
+            if not s.get('class'):
+                continue
+            signals = [x for x in signals if not (x['tic'] == r.get('tic') and abs(x['period'] - s['period']) / s['period'] < 1e-3)]
+            signals.append({
+                'tic': r.get('tic'), 'gaia_id': r['id'], 'ra': r['ra'], 'dec': r['dec'], 'dist_pc': r['dist_pc'],
+                'star': r.get('star'), 'sectors': r.get('sectors'), 'obs_ids': r.get('obs_ids'),
+                'date_range_btjd': r.get('date_range_btjd'), 'n_points': r.get('n_points'), 'noise_ppm': r.get('noise_ppm'),
+                'class': s['class'], 'requires_followup': s.get('requires_followup', False),
+                'period': s['period'], 't0_btjd': s['t0'], 'epoch_bjd': round(s['t0'] + 2457000, 5),
+                'duration_h': round(s['duration'] * 24, 3), 'depth_ppm': round(s['depth'] * 1e6, 1),
+                'depth_err_ppm': round(s['depth_err'] * 1e6, 1), 'snr': round(s['snr'], 1), 'sde': round(s['sde'], 2),
+                'n_transits': s['n_transits'], 'odd_even_sigma': round(s.get('odd_even_sigma', 0), 2),
+                'secondary_sigma': round(s.get('secondary_sigma', 0), 2), 'vetting_flags': s['vetting_flags'],
+                'radius_earth': s.get('radius_earth'), 'insolation_earth': s.get('insolation_earth'), 'a_au': s.get('a_au'),
+                'match': s['match'], 'figure': s.get('figure'),
+                'checks_not_done': ['pixel-level centroid / difference-image check', 'SIMBAD', 'ground-based follow-up'],
+                'analysed_utc': r['analysed_utc'], 'version': r['version'],
+            })
+    runs.append({'started_utc': started, 'finished_utc': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                 'stars': len(results), 'searched': sum(r['status'] == 'searched' for r in results),
+                 'no_data': sum(r['status'].startswith('no ') for r in results),
+                 'errors': sum(r['status'] == 'error' for r in results), 'version': VERSION,
+                 'commit': os.getenv('GITHUB_SHA', 'local')[:7]})
+    runs = runs[-200:]
+    json.dump(processed, open(proc_path, 'w'), indent=0)
+    json.dump(signals, open(sig_path, 'w'), indent=1, default=float)
+    json.dump(runs, open(run_path, 'w'), indent=1)
+    counts = {}
+    for s in signals:
+        counts[s['class']] = counts.get(s['class'], 0) + 1
+    summary = {'updated_utc': runs[-1]['finished_utc'], 'version': VERSION, 'targets_total': len(all_t),
+               'stars_processed': len(processed),
+               'stars_searched': sum(1 for p in processed.values() if p['status'] == 'searched'),
+               'stars_no_data': sum(1 for p in processed.values() if (p['status'] or '').startswith('no ')),
+               'stars_error': sum(1 for p in processed.values() if p['status'] == 'error'),
+               'signals_by_class': counts, 'last_run': runs[-1]}
+    json.dump(summary, open(os.path.join(DATA, 'summary.json'), 'w'), indent=1)
+    print(json.dumps(summary, indent=1))
+
+
+if __name__ == '__main__':
+    main()

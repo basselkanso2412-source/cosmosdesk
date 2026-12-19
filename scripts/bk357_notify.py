@@ -30,6 +30,12 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import requests                     # noqa: E402
+import registry_drafts as rd       # noqa: E402
+
+
+def button(href, label, color='#4ade80'):
+    return (f'<a href="{E(href)}" style="display:inline-block;margin:10px 8px 0 0;padding:11px 18px;border-radius:8px;'
+            f'background:{color};color:#04110a;font-weight:800;text-decoration:none">{E(label)}</a>')
 
 SITE = 'https://cosmosdesk.vercel.app'
 RARE = {'TDE', 'SLSN', 'Microlensing'}
@@ -148,8 +154,9 @@ def tess_card(f):
         <tr><td>Pixel check</td><td style="color:#e8edf5">{E(f.get('pixel_check', ''))}</td></tr>
         <tr><td>Catalogues</td><td style="color:#e8edf5">{E(f.get('catalogues', ''))}</td></tr>
       </table>
-      <p style="color:#9ba8c8;font-size:13px;margin:8px 0 0">📎 VSX submission draft attached:
-         <b>VSX_draft_TIC{f['tic']}.txt</b> · <a href="{SITE}/" style="color:#00d4ff">BK357 TESS Discoveries tab</a></p>
+      {button(f'{SITE}/submit/vsx/{f["tic"]}', 'Submit to VSX ↗')}
+      <p style="color:#9ba8c8;font-size:12px;margin:8px 0 0">Opens your submission page: every field ready to copy, the
+         official VSX form one click away. The same draft is attached as VSX_draft_TIC{f['tic']}.txt.</p>
     </div>"""
 
 
@@ -207,6 +214,7 @@ def sky_card(o, reason):
         (a classification spectrum for TNS, or photometry for AAVSO).
         <a href="{E(o['alerce_url'])}" style="color:#00d4ff">ALeRCE</a> ·
         <a href="{E(o['tns_search_url'])}" style="color:#00d4ff">TNS search</a></p>
+      {button(f'{SITE}/submit/tns/{o["oid"]}', 'Prepare TNS report ↗', '#00d4ff')}
     </div>"""
 
 
@@ -281,7 +289,8 @@ def vsx_pack(tess):
                  '<b style="color:#fbbf24">Not submitted.</b> One draft per star is attached. Check every field, '
                  'finish the checklist, then submit each at aavso.org/vsx from your AAVSO account, as the discoverer.')
     att = [{'filename': f'VSX_draft_TIC{f["tic"]}.txt',
-            'content': base64.b64encode(vsx_draft(f).encode('utf-8')).decode()} for _, f in tess]
+            'content': base64.b64encode(rd.as_text(f'{f["name"]}: new variable star', rd.vsx_fields(f),
+                                                   rd.vsx_checklist(), 'vsx').encode('utf-8')).decode()} for _, f in tess]
     return f'BK357 → VSX: {title}', body, att
 
 
@@ -295,6 +304,56 @@ def tns_pack(sky):
     att = [{'filename': f'TNS_classification_draft_{o["oid"]}.txt',
             'content': base64.b64encode(tns_draft(o).encode('utf-8')).decode()} for _, (o, r) in sky]
     return f'BK357 → TNS: {title}', body, att
+
+
+def hunter_items(state):
+    path = os.path.join(ROOT, 'data', 'hunter', 'signals.json')
+    if not os.path.exists(path):
+        return []
+    sigs = json.load(open(path, encoding='utf-8'))
+    out = []
+    for g in sigs:
+        if g.get('class') != 'Independent Unverified Candidate':
+            continue
+        key = f'hunter:{g["tic"]}:{g["period"]:.4f}'
+        if key not in state:
+            out.append((key, g))
+    return out
+
+
+def hunter_card(g):
+    st = g.get('star') or {}
+    fig = f'<img src="{rd.RAW}{E(g["figure"])}" width="560" style="max-width:100%;border-radius:6px">' if g.get('figure') else ''
+    return f"""
+    <div style="border:1px solid #fbbf24;border-radius:10px;padding:16px;margin:0 0 18px;background:#1a1405">
+      <div style="font:700 18px monospace;color:#e8edf5">TIC {g['tic']} · P = {g['period']:.5f} d</div>
+      <div style="color:#fbbf24;font-weight:700;margin:4px 0 8px">🔭 Independent Unverified Candidate: not in any catalogue we checked</div>
+      {fig}
+      <table style="color:#9ba8c8;font-size:13px;margin-top:8px">
+        <tr><td>Signal</td><td style="color:#e8edf5">depth {g['depth_ppm']:.0f} ± {g['depth_err_ppm']:.0f} ppm · {g['duration_h']:.2f} h ·
+            SDE {g['sde']} · SNR {g['snr']} · {g['n_transits']} transits</td></tr>
+        <tr><td>Planet (if real)</td><td style="color:#e8edf5">{g.get('radius_earth') or '?'} R⊕ · {g.get('insolation_earth') or '?'}× Earth's starlight</td></tr>
+        <tr><td>Star</td><td style="color:#e8edf5">{g.get('gaia_id')} · {g.get('dist_pc')} pc · Teff {st.get('teff')} K · R {st.get('radius_rsun')} R☉</td></tr>
+        <tr><td>Data</td><td style="color:#e8edf5">TESS sectors {', '.join(map(str, g.get('sectors') or []))} · {g.get('n_points')} points</td></tr>
+        <tr><td>Vetting</td><td style="color:#e8edf5">odd/even {g['odd_even_sigma']}σ · secondary {g['secondary_sigma']}σ ·
+            not yet done: {', '.join(g.get('checks_not_done', []))}</td></tr>
+      </table>
+      {button(f'{SITE}/submit/ctoi/{g["tic"]}/{g["period"]:.6f}', 'Submit CTOI to ExoFOP ↗', '#fbbf24')}
+      {button(f'https://exofop.ipac.caltech.edu/tess/target.php?id={g["tic"]}', 'Check ExoFOP target ↗', '#9ba8c8')}
+    </div>"""
+
+
+def ctoi_pack(items):
+    n = len(items)
+    title = f'{n} new planet candidate{"s" if n > 1 else ""} from the BK-08 Discovery Hunter'
+    body = shell(title, 'BK357 · EXOFOP CTOI PACK', '#fbbf24', ''.join(hunter_card(g) for _, g in items),
+                 '<b style="color:#fbbf24">Not submitted, and not a discovery yet.</b> These signals are in no catalogue we checked. '
+                 'Before submitting a Community TOI, do the pixel-level check and look at each transit (see the checklist on the '
+                 'submission page). If it survives, the CTOI is filed under your name.')
+    att = [{'filename': f'CTOI_draft_TIC{g["tic"]}.txt',
+            'content': base64.b64encode(rd.as_text(f'TIC {g["tic"]}: planet candidate', rd.ctoi_fields(g),
+                                                   rd.ctoi_checklist(), 'ctoi').encode('utf-8')).decode()} for _, g in items]
+    return f'BK357 → ExoFOP: {title}', body, att
 
 
 def exo_news(exo):
@@ -323,7 +382,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--state', default='bk357_notified.json')
-    ap.add_argument('--only', default='tess,sky,exo')
+    ap.add_argument('--only', default='hunter,tess,sky,exo')
     a = ap.parse_args()
     only = set(a.only.split(','))
     state = json.load(open(a.state)) if os.path.exists(a.state) else {}
@@ -335,10 +394,12 @@ def main():
             print(f'::warning::{name} source failed: {type(e).__name__}: {e}')
             return []
 
+    hunter = safe('hunter', hunter_items)
     tess, sky, exo = safe('tess', tess_items), safe('sky', sky_items), safe('exo', exo_items)
-    for label, items in (('tess', tess), ('sky', sky), ('exo', exo)):
+    for label, items in (('hunter', hunter), ('tess', tess), ('sky', sky), ('exo', exo)):
         print(f'{label}: {len(items)} new → {[k for k, _ in items]}')
-    packs = [(items, build) for items, build in ((tess, vsx_pack), (sky, tns_pack), (exo, exo_news)) if items]
+    packs = [(items, build) for items, build in
+             ((hunter, ctoi_pack), (tess, vsx_pack), (sky, tns_pack), (exo, exo_news)) if items]
     if not packs:
         print('nothing new: no email')
         return

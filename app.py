@@ -11,7 +11,9 @@ from debunked_data import DEBUNKED
 from arguments_data import FALLACIES, SCRIPTURE_VS_SCIENCE, DESIGNED_VS_ACTUAL, PHILOSOPHY_TREE
 from articles_data import ARTICLES
 from exoplanet_scan import get_scan, GALLERY as EXO_GALLERY
-from sky_scan import get_sky_scan
+from sky_scan import get_sky_scan, what_is
+import html as _html
+import registry_drafts as rd
 
 app = Flask(__name__)
 
@@ -191,6 +193,20 @@ def tess_discoveries():
     return resp
 
 
+@app.route('/api/sky/whatis')
+def sky_whatis():
+    """Identify the object at a clicked sky position (Gaia DR3, SIMBAD, VSX)."""
+    try:
+        ra, dec = float(request.args['ra']), float(request.args['dec'])
+    except (KeyError, ValueError):
+        return jsonify({'error': 'ra and dec (degrees) required'}), 400
+    if not (0 <= ra < 360 and -90 <= dec <= 90):
+        return jsonify({'error': 'coordinates out of range'}), 400
+    resp = jsonify(what_is(ra, dec))
+    resp.headers['Cache-Control'] = 'public, max-age=3600, s-maxage=86400'
+    return resp
+
+
 @app.route('/api/exo/gallery')
 def exo_gallery():
     resp = jsonify(EXO_GALLERY)
@@ -293,6 +309,103 @@ def ask():
         return Response(stream_openai(), mimetype='text/event-stream')
     return jsonify({'error': 'No API key configured. Add GEMINI_API_KEY, ANTHROPIC_API_KEY, or OPENAI_API_KEY to .env'}), 503
 
+
+
+# ── One-click submission pages (VSX / ExoFOP CTOI / TNS) ──────────────────────
+SUBMIT_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>{title} · BK357 submission</title>
+<style>
+:root{{color-scheme:dark}}body{{margin:0;background:#030712;color:#e8edf5;font:15px/1.55 Inter,Segoe UI,system-ui,sans-serif}}
+main{{max-width:860px;margin:0 auto;padding:28px 18px 60px}}
+.k{{font:700 12px ui-monospace,Consolas,monospace;letter-spacing:.14em;color:#4ade80}}
+h1{{font-size:26px;margin:6px 0 4px}}.sub{{color:#9ba8c8;margin:0 0 18px}}
+.go{{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 18px}}
+a.btn,button.btn{{display:inline-flex;align-items:center;gap:8px;border-radius:9px;padding:11px 16px;font:700 14px inherit;
+ text-decoration:none;cursor:pointer;border:1px solid #4ade80;background:#0b2a17;color:#bbf7d0}}
+button.btn.alt{{border-color:#2a3f7a;background:#0c1530;color:#e8edf5}}
+.how{{background:#0c1530;border-left:3px solid #00d4ff;padding:10px 14px;border-radius:0 8px 8px 0;color:#c8d1e6;margin-bottom:18px}}
+.f{{display:grid;grid-template-columns:220px 1fr auto;gap:10px;align-items:start;padding:10px 0;border-bottom:1px solid #1e2d55}}
+.f b{{color:#9ba8c8;font-weight:500}}.v{{font:13.5px ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-word}}
+.v.todo{{color:#fbbf24}}.c{{border:1px solid #2a3f7a;background:#060e20;color:#9ba8c8;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px}}
+.c.ok{{color:#4ade80;border-color:#4ade80}}
+.chk{{margin-top:22px;background:rgba(251,191,36,.06);border:1px solid rgba(251,191,36,.35);border-radius:10px;padding:12px 16px}}
+.chk h3{{margin:0 0 6px;color:#fbbf24;font-size:15px}}.chk label{{display:block;color:#c8d1e6;margin:4px 0}}
+.note{{color:#5a6888;font-size:12.5px;margin-top:22px}}img{{max-width:100%;border-radius:8px;margin-top:14px}}
+@media(max-width:640px){{.f{{grid-template-columns:1fr auto}}.f b{{grid-column:1/-1}}}}
+</style></head><body><main>
+<div class="k">BK357 · {reg} SUBMISSION</div><h1>{title}</h1><p class="sub">{sub}</p>
+<div class="go"><a class="btn" href="{url}" target="_blank" rel="noopener">Open {reg} (official) ↗</a>
+<button class="btn alt" id="all">⧉ Copy all fields</button><button class="btn alt" id="dl">⬇ Download draft (.txt)</button></div>
+<div class="how"><b>How:</b> {how}</div>
+{rows}
+<div class="chk"><h3>Before you press submit</h3>{checks}</div>
+{img}
+<p class="note">Prepared by the BK357 robots for review. Nothing has been submitted: {reg} accepts submissions only from your own
+logged-in account, and the decision is yours.</p>
+<script>
+const TXT = {txt};
+function flash(b,t){{const o=b.textContent;b.textContent=t;b.classList.add('ok');setTimeout(()=>{{b.textContent=o;b.classList.remove('ok')}},1400)}}
+document.querySelectorAll('.c').forEach(b=>b.onclick=()=>navigator.clipboard.writeText(b.dataset.v).then(()=>flash(b,'Copied ✓')));
+document.getElementById('all').onclick=e=>navigator.clipboard.writeText(TXT).then(()=>flash(e.target,'Copied ✓'));
+document.getElementById('dl').onclick=()=>{{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([TXT],{{type:'text/plain'}}));a.download={fname};a.click()}};
+</script></main></body></html>"""
+
+
+def _submit_page(kind, title, sub, fields, checklist, fname, img=None):
+    o = rd.OFFICIAL[kind]
+    esc = _html.escape
+    rows = ''.join(
+        f'<div class="f"><b>{esc(k)}</b><div class="v{" todo" if str(v).startswith(("TO ", "TO-")) else ""}">{esc(str(v))}</div>'
+        f'<button class="c" data-v="{esc(str(v))}">Copy</button></div>' for k, v in fields)
+    checks = ''.join(f'<label><input type="checkbox"> {esc(c)}</label>' for c in checklist)
+    txt = rd.as_text(title, fields, checklist, kind)
+    page = SUBMIT_PAGE.format(title=esc(title), sub=esc(sub), reg=esc(o['name']), url=o['url'], how=esc(o['how']),
+                              rows=rows, checks=checks, txt=json.dumps(txt), fname=json.dumps(fname),
+                              img=f'<img src="{esc(img)}" alt="Evidence figure">' if img else '')
+    resp = Response(page, mimetype='text/html')
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
+
+
+@app.route('/submit/vsx/<tic>')
+def submit_vsx(tic):
+    f = rd.find_tess(tic)
+    if not f:
+        return Response('Unknown BK357 discovery', status=404)
+    return _submit_page('vsx', f'{f["name"]}: new variable star', f.get('summary', ''), rd.vsx_fields(f),
+                        rd.vsx_checklist(), f'VSX_draft_TIC{f["tic"]}.txt',
+                        img=rd.SITE + f['images'][0] if f.get('images') else None)
+
+
+@app.route('/submit/ctoi/<tic>/<period>')
+def submit_ctoi(tic, period):
+    try:
+        s = rd.find_hunter_signal(tic, float(period))
+    except ValueError:
+        s = None
+    if not s or s.get('class') != 'Independent Unverified Candidate':
+        return Response('No BK-08 Independent Unverified Candidate with that TIC and period', status=404)
+    return _submit_page('ctoi', f'TIC {s["tic"]}: planet candidate (P = {s["period"]:.4f} d)',
+                        f'Independent Unverified Candidate from the BK-08 Discovery Hunter · '
+                        f'{s.get("radius_earth") or "?"} R⊕ · {s.get("dist_pc")} pc away',
+                        rd.ctoi_fields(s), rd.ctoi_checklist(), f'CTOI_draft_TIC{s["tic"]}.txt',
+                        img=(rd.RAW + s['figure']) if s.get('figure') else None)
+
+
+@app.route('/submit/tns/<oid>')
+def submit_tns(oid):
+    try:
+        data = get_sky_scan()
+    except Exception:
+        data = {'objects': []}
+    o = next((x for x in data['objects'] if x['oid'] == oid), None)
+    if not o:
+        return Response('Object not in the current Sky Scanner list', status=404)
+    return _submit_page('tns', f'{o["oid"]}: TNS classification report', f'{o["hunt_label"]} · ZTF discovery',
+                        rd.tns_fields(o), ['Obtain and reduce a classification spectrum.',
+                                           'Confirm the object on TNS by cone search; use its TNS name.',
+                                           'Classify with a standard tool (e.g. SNID / NGSF) and quote the match.'],
+                        f'TNS_classification_{o["oid"]}.txt')
 
 # ── Entry ───────────────────────────────────────────────────────────────────────
 

@@ -338,3 +338,61 @@ def get_sky_scan():
         # a partial scan is only trusted for 5 minutes
         _cache.update(t=time.time() - (CACHE_TTL - 300 if partial else 0), data=data)
     return _cache['data']
+
+
+# ── "What is this?" — click anywhere on the sky window ──────────────────────
+
+GAIA_TAP = 'https://gea.esac.esa.int/tap-server/tap/sync'
+SIMBAD_TAP = 'https://simbad.cds.unistra.fr/simbad/sim-tap/sync'
+
+
+def what_is(ra, dec, radius_arcsec=10):
+    """Identify the object nearest a clicked position, from real catalogues."""
+    r_deg = radius_arcsec / 3600
+    out = {'ra': ra, 'dec': dec, 'radius_arcsec': radius_arcsec, 'sources': {}}
+
+    def gaia():
+        q = (f"SELECT TOP 1 source_id, ra, dec, phot_g_mean_mag, bp_rp, parallax, parallax_error, teff_gspphot, "
+             f"radial_velocity, DISTANCE(POINT('ICRS',ra,dec), POINT('ICRS',{ra},{dec}))*3600 AS sep "
+             f"FROM gaiadr3.gaia_source WHERE 1=CONTAINS(POINT('ICRS',ra,dec),CIRCLE('ICRS',{ra},{dec},{r_deg})) "
+             f"ORDER BY sep ASC")
+        t = requests.get(GAIA_TAP, params={'REQUEST': 'doQuery', 'LANG': 'ADQL', 'FORMAT': 'csv', 'QUERY': q},
+                         timeout=20, headers={'User-Agent': UA}).text
+        rows = list(csv.DictReader(io.StringIO(t)))
+        if not rows:
+            return {'found': False}
+        g = rows[0]
+        f = lambda k: float(g[k]) if g.get(k) not in (None, '') else None
+        plx, plx_e = f('parallax'), f('parallax_error')
+        dist = None
+        if plx and plx > 0 and plx_e and plx / plx_e > 5:          # only quote distances that are well measured
+            dist = {'pc': round(1000 / plx, 1), 'ly': round(3261.56 / plx, 1)}
+        return {'found': True, 'id': 'Gaia DR3 ' + g['source_id'], 'sep_arcsec': round(f('sep'), 2),
+                'G_mag': f('phot_g_mean_mag'), 'bp_rp': f('bp_rp'), 'teff_K': f('teff_gspphot'),
+                'parallax_mas': plx, 'distance': dist, 'rv_kms': f('radial_velocity'),
+                'note': None if dist else 'no reliable distance (parallax too small or uncertain): likely far away'}
+
+    def simbad():
+        q = (f"SELECT TOP 1 main_id, otype_txt, sp_type, DISTANCE(POINT('ICRS',ra,dec), POINT('ICRS',{ra},{dec}))*3600 AS sep "
+             f"FROM basic WHERE CONTAINS(POINT('ICRS',ra,dec), CIRCLE('ICRS',{ra},{dec},{r_deg}))=1 ORDER BY sep")
+        r = requests.get(SIMBAD_TAP, params={'REQUEST': 'doQuery', 'LANG': 'ADQL', 'FORMAT': 'json', 'QUERY': q},
+                         timeout=15, headers={'User-Agent': UA})
+        r.raise_for_status()
+        d = r.json().get('data') or []
+        if not d:
+            return {'found': False}
+        return {'found': True, 'name': d[0][0], 'type': d[0][1], 'sp_type': d[0][2], 'sep_arcsec': round(d[0][3], 2)}
+
+    def vsx():
+        o = {'ra': ra, 'dec': dec}
+        vsx_match(o, radius_arcsec=radius_arcsec)
+        return o['vsx']
+
+    with ThreadPoolExecutor(max_workers=3) as ex:
+        futs = {k: ex.submit(fn) for k, fn in (('gaia', gaia), ('simbad', simbad), ('vsx', vsx))}
+        for k, fu in futs.items():
+            try:
+                out['sources'][k] = fu.result(timeout=25)
+            except Exception as e:
+                out['sources'][k] = {'error': f'{type(e).__name__}: service unavailable'}
+    return out

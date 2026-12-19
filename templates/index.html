@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/style.css?v=20261219b" />
+  <link rel="stylesheet" href="/static/style.css?v=20261219e" />
 </head>
 <body>
 
@@ -615,6 +615,30 @@
           <div class="exo-funnel" id="exo-funnel"></div>
         </div>
 
+        <!-- BK-08 Discovery Hunter: our own blind search of raw TESS photometry -->
+        <section class="hunt-sec" id="hunt-sec">
+          <div class="hunt-head">
+            <div>
+              <div class="exo-eyebrow" style="margin:0 0 8px"><span class="exo-live-dot" id="hunt-dot"></span> BK-07 · BK-08 · BK-09</div>
+              <h3 class="exo-h3" style="margin:0">BK-08 Discovery Hunter: searching for planets nobody has reported</h3>
+            </div>
+            <div class="hunt-dl">
+              <button class="exo-chip" id="hunt-csv">⬇ CSV of all signals</button>
+              <a class="exo-chip" id="hunt-json" target="_blank" rel="noopener">{ } signals.json</a>
+            </div>
+          </div>
+          <p class="exo-sub">Our own pipeline, not a catalogue: it downloads the raw TESS light curves of the nearest red dwarfs
+             (Gaia DR3, nearest first), runs a blind Box Least Squares search across all sectors, vets every signal for
+             eclipsing binaries, and only then checks NASA's confirmed planets and TOI list. Signals that match nothing are
+             <b>Independent Unverified Candidates</b>. They are not discoveries until checked at the pixel level and followed up.</p>
+          <div class="hunt-status" id="hunt-status">Connecting to the hunter's results…</div>
+          <div class="exo-gal-filter" id="hunt-filter"></div>
+          <div class="hunt-grid" id="hunt-grid"></div>
+          <p class="hunt-valid">Validation: searched blind, the hunter recovered <b>HD 209458 b</b> (period to 0.17 ppm), <b>GJ 357 b</b>
+             (3.93059 d, 1.23 R⊕) and <b>LTT 1445 A b</b> (5.35878 d), and rejected a 1.40-day stellar-rotation signal in the
+             LTT 1445 system as a false positive. Known limit: it missed the grazing planet LTT 1445 A c.</p>
+        </section>
+
         <!-- Results -->
         <div class="exo-results" id="exo-results" hidden>
           <div class="exo-toolbar">
@@ -688,6 +712,11 @@
 
         <div class="sky-window">
           <div id="sky-aladin" aria-label="Interactive map of the real sky with tracked objects"></div>
+          <div class="sky-fs-title" aria-hidden="true">
+            <div class="sky-fs-kicker"><span class="exo-live-dot"></span> LIVE TRANSIENT SKY · LIVE FROM THE UNIVERSE</div>
+            <div class="sky-fs-name">BK357 Sky Scanner</div>
+            <div class="sky-fs-sub">Online Telescope</div>
+          </div>
           <div class="sky-hud" id="sky-hud">
             <div class="sky-hud-kicker"><span class="exo-live-dot"></span> BK357 TRACKING</div>
             <div class="sky-hud-target" id="sky-hud-target">Loading the sky…</div>
@@ -695,9 +724,12 @@
           </div>
           <div class="sky-window-controls">
             <button class="ft-btn" id="sky-tour">⏸ Pause tour</button>
-            <button class="ft-btn ft-btn-alt" id="sky-allsky">🌌 Whole sky</button>
+            <button class="ft-btn ft-btn-alt" id="sky-allsky">🔭 Whole sky</button>
+            <button class="ft-btn ft-btn-live" id="sky-milkyway">🌌 Milky Way centre</button>
+            <button class="ft-btn" id="sky-fullscreen">⛶ Full screen</button>
           </div>
-          <div class="sky-window-credit">Real sky imagery: DSS2 colour survey via CDS HiPS · Aladin Lite (CDS, Strasbourg). Markers = the robots' live targets.</div>
+          <div class="sky-info" id="sky-info" hidden></div>
+          <div class="sky-window-credit">Real sky imagery: DSS2 colour survey via CDS HiPS · Aladin Lite (CDS, Strasbourg). Markers = the robots' live targets. Click any star for its catalogue data.</div>
         </div>
 
         <div class="exo-gal-filter" id="sky-filters"></div>
@@ -919,6 +951,6 @@
   </div>
 </div>
 
-<script src="/static/app.js?v=20261219b"></script>
+<script src="/static/app.js?v=20261219e"></script>
 </body>
 </html>

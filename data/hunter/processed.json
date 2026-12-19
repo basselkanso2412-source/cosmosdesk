@@ -1,0 +1,47 @@
+{
+"Gaia DR3 5664814198431308288": {
+"tic": 413248763,
+"status": "searched",
+"sectors": [
+35,
+62,
+89,
+99
+],
+"n_points": 64036,
+"noise_ppm": 583.9,
+"dist_pc": 9.44,
+"analysed_utc": "2026-12-19T20:01:27Z",
+"error": null,
+"known": [
+"GJ 357 b",
+"GJ 357 c",
+"GJ 357 d",
+"TOI-562.01"
+],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 5153091836072107136": {
+"tic": 98796344,
+"status": "searched",
+"sectors": [
+4,
+31,
+108,
+109
+],
+"n_points": 56739,
+"noise_ppm": 1225.7,
+"dist_pc": 6.86,
+"analysed_utc": "2026-12-19T20:01:27Z",
+"error": null,
+"known": [
+"LTT 1445 A b",
+"LTT 1445 A c",
+"TOI-455.01"
+],
+"archive_ok": true,
+"attempts": 1
+}
+}

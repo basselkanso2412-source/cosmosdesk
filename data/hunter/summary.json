@@ -1,0 +1,23 @@
+{
+ "updated_utc": "2026-12-19T20:07:05Z",
+ "version": "BK-08 hunter 1.0",
+ "targets_total": 3000,
+ "stars_processed": 2,
+ "stars_searched": 2,
+ "stars_no_data": 0,
+ "stars_error": 0,
+ "signals_by_class": {
+  "Confirmed Exoplanet": 2,
+  "False Positive": 1
+ },
+ "last_run": {
+  "started_utc": "2026-12-19T20:01:20Z",
+  "finished_utc": "2026-12-19T20:07:05Z",
+  "stars": 2,
+  "searched": 2,
+  "no_data": 0,
+  "errors": 0,
+  "version": "BK-08 hunter 1.0",
+  "commit": "local-validation"
+ }
+}

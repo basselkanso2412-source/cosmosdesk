@@ -2915,3 +2915,60 @@ blockquote.es-quote {
   .tess-pipeline { grid-template-columns: 1fr 1fr; }
   .tess-grid { grid-template-columns: 1fr; }
 }
+.sky-hud-where { font-size: 11.5px; color: #fbbf24; }
+.sky-info { position: absolute; top: 60px; right: 12px; z-index: 25; width: min(340px, calc(100% - 24px));
+  background: rgba(3,7,18,.92); border: 1px solid rgba(0,212,255,.4); border-radius: 10px; padding: 12px 14px;
+  font-size: 12.5px; color: var(--tx2); line-height: 1.55; display: flex; flex-direction: column; gap: 4px; }
+.sky-info b { color: var(--tx); }
+.sky-info-head { font: 600 11px var(--mono); color: #7dd3fc; padding-right: 20px; }
+.sky-info-src { font: 10px var(--mono); color: var(--tx3); margin-top: 4px; }
+.sky-info-close { position: absolute; top: 6px; right: 8px; background: none; border: 0; color: var(--tx2); cursor: pointer; font-size: 14px; }
+@media (max-width: 640px) { .sky-info { top: auto; bottom: 70px; } }
+
+/* Sky window: full-screen "online telescope" mode — only the universe and the titles */
+.sky-fs-title { display: none; }
+.sky-window.is-fullscreen { border: 0; border-radius: 0; margin: 0; width: 100vw; height: 100vh; }
+.sky-window.is-fullscreen #sky-aladin { height: 100vh; min-height: 0; }
+.sky-window.is-fullscreen .sky-hud,
+.sky-window.is-fullscreen .sky-info,
+.sky-window.is-fullscreen .sky-window-controls,
+.sky-window.is-fullscreen .sky-window-credit,
+.sky-window.is-fullscreen .aladin-widgets-toolbar,
+.sky-window.is-fullscreen .aladin-tooltip-container,
+.sky-window.is-fullscreen .aladin-logo-container,
+.sky-window.is-fullscreen .aladin-popup-container,
+.sky-window.is-fullscreen .aladin-reticle,
+.sky-window.is-fullscreen .aladin-monospace-text { display: none !important; }
+.sky-window.is-fullscreen .sky-fs-title {
+  display: block; position: absolute; left: 0; right: 0; top: 0; z-index: 30; pointer-events: none;
+  padding: calc(28px + env(safe-area-inset-top, 0px)) 40px 60px; text-align: center;
+  background: linear-gradient(180deg, rgba(3,7,18,.75), rgba(3,7,18,0));
+}
+.sky-fs-kicker { display: inline-flex; align-items: center; gap: 10px; font: 700 13px var(--mono); letter-spacing: .22em; color: #86efac; }
+.sky-fs-name { font: 800 clamp(30px, 5vw, 56px) var(--font); color: #f1f5f9; letter-spacing: -.01em; margin-top: 10px;
+  text-shadow: 0 2px 18px rgba(0,0,0,.8); }
+.sky-fs-sub { font: 600 clamp(13px, 1.6vw, 18px) var(--mono); letter-spacing: .3em; text-transform: uppercase; color: #7dd3fc; margin-top: 6px; }
+.sky-info[hidden] { display: none !important; }
+
+/* BK-08 Discovery Hunter */
+.hunt-sec { margin: 8px 0 40px; padding: 20px; border: 1px solid rgba(251,191,36,.35); border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, rgba(251,191,36,.05), transparent 60%); }
+.hunt-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: flex-end; margin-bottom: 10px; }
+.hunt-dl { display: flex; gap: 8px; } .hunt-dl a { text-decoration: none; }
+.hunt-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.hunt-stats div { background: var(--s1); border: 1px solid var(--b1); border-radius: 8px; padding: 10px; text-align: center; }
+.hunt-stats b { display: block; font: 800 22px var(--mono); } .hunt-stats span { font-size: 11px; color: var(--tx3); }
+.hunt-stats .iuc b { color: #fbbf24; }
+.hunt-status { margin-bottom: 14px; color: var(--tx2); font-size: 13px; }
+.hunt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 16px; }
+.hunt-card { background: var(--s1); border: 1px solid var(--b1); border-radius: var(--radius-lg); overflow: hidden; }
+.hunt-card.iuc { border-color: #fbbf24; box-shadow: 0 0 22px rgba(251,191,36,.12); }
+.hunt-card.conf { border-color: rgba(74,222,128,.5); } .hunt-card.fp { opacity: .8; }
+.hunt-card img { width: 100%; display: block; background: #030712; }
+.hunt-body { padding: 14px 16px 16px; }
+.hunt-cls { font: 700 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fbbf24; }
+.hunt-card.conf .hunt-cls { color: #4ade80; } .hunt-card.pub .hunt-cls { color: #7dd3fc; } .hunt-card.fp .hunt-cls { color: #fca5a5; }
+.hunt-table { font-size: 12px; margin: 10px 0; } .hunt-table th { width: 30%; }
+.hunt-valid { font-size: 12.5px; color: var(--tx3); margin: 14px 0 0; }
+a.sky-track-btn { text-decoration: none; }
+@media (max-width: 640px) { .hunt-grid { grid-template-columns: 1fr; } .hunt-sec { padding: 14px; } }

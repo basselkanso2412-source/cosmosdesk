@@ -40,7 +40,8 @@
       ],
       "epoch_bjd": 2461085.73591,
       "eclipse_duration_pct": 2.8,
-      "epoch_note": "Primary-minimum epoch and eclipse duration measured by BK357 from TESS 2-min SPOC data (sectors [100]); BJD(TDB) = BTJD + 2457000. Measured depth agrees with the catalogued value."
+      "epoch_note": "Primary-minimum epoch and eclipse duration measured by BK357 from TESS 2-min SPOC data (sectors [100]); BJD(TDB) = BTJD + 2457000. Measured depth agrees with the catalogued value.",
+      "constellation": "Mus (Musca)"
     },
     {
       "tic": 167458680,
@@ -75,7 +76,8 @@
       ],
       "epoch_bjd": 2460959.11334,
       "eclipse_duration_pct": 2.0,
-      "epoch_note": "Primary-minimum epoch and eclipse duration measured by BK357 from TESS 2-min SPOC data (sectors [30, 97, 108]); BJD(TDB) = BTJD + 2457000. Measured depth agrees with the catalogued value."
+      "epoch_note": "Primary-minimum epoch and eclipse duration measured by BK357 from TESS 2-min SPOC data (sectors [30, 97, 108]); BJD(TDB) = BTJD + 2457000. Measured depth agrees with the catalogued value.",
+      "constellation": "Cet (Cetus)"
     },
     {
       "tic": 208351772,
@@ -106,7 +108,8 @@
       ],
       "epoch_bjd": 2461085.51645,
       "eclipse_duration_pct": 1.8,
-      "epoch_note": "Primary-minimum epoch and eclipse duration measured by BK357 from TESS 2-min SPOC data (sectors [100]); BJD(TDB) = BTJD + 2457000. Measured depth agrees with the catalogued value."
+      "epoch_note": "Primary-minimum epoch and eclipse duration measured by BK357 from TESS 2-min SPOC data (sectors [100]); BJD(TDB) = BTJD + 2457000. Measured depth agrees with the catalogued value.",
+      "constellation": "Cen (Centaurus)"
     },
     {
       "tic": 144289734,
@@ -132,7 +135,8 @@
       "images": [
         "/static/tess/TIC144289734_all_sectors.png",
         "/static/tess/TIC144289734_pixel_check.png"
-      ]
+      ],
+      "constellation": "Cen (Centaurus)"
     },
     {
       "tic": 433440773,
@@ -165,7 +169,8 @@
       "images": [
         "/static/tess/TIC433440773_all_sectors.png",
         "/static/tess/TIC433440773_difference_image.png"
-      ]
+      ],
+      "constellation": "Cru (Crux)"
     }
   ],
   "runs": []

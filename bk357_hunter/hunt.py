@@ -55,25 +55,28 @@ def clean(lc):
 
 
 def bls_search(t, f, e, pmin, pmax):
-    # Bin to 10 min for the coarse search (transits last hours; this keeps SNR, cuts cost ~5×)
-    bw = 10 / 1440
-    tb_edges = np.arange(t.min(), t.max() + bw, bw)
-    ib = np.digitize(t, tb_edges)
-    keep = np.bincount(ib) > 0
-    cnt = np.bincount(ib)
-    tb = (np.bincount(ib, weights=t)[keep] / cnt[keep])
-    fb = (np.bincount(ib, weights=f)[keep] / cnt[keep])
-    eb = np.sqrt(np.bincount(ib, weights=e ** 2)[keep]) / cnt[keep]
+    def binned(width_min):
+        bw = width_min / 1440
+        ib = np.digitize(t, np.arange(t.min(), t.max() + bw, bw))
+        cnt = np.bincount(ib)
+        keep = cnt > 0
+        return (np.bincount(ib, weights=t)[keep] / cnt[keep], np.bincount(ib, weights=f)[keep] / cnt[keep],
+                np.sqrt(np.bincount(ib, weights=e ** 2)[keep]) / cnt[keep])
+
     durations = np.array([0.02, 0.03, 0.04, 0.06, 0.08, 0.1, 0.13, 0.16, 0.2, 0.25])  # red-dwarf transits can last <1 h
 
-    # Stage 1 — coarse grid: phase-drift criterion over one contiguous ~30-day stretch.
+    # Stage 1 — coarse grid on 10-min bins: phase-drift criterion over one contiguous ~30-day stretch.
     # (Using the full multi-year baseline here would need millions of trial periods.)
+    tb, fb, eb = binned(10)
     b_eff = min(t.max() - t.min(), 30.0)
-    df = durations.min() / (3 * b_eff ** 2)
-    periods = np.sort(1 / np.arange(1 / pmax, 1 / pmin, df))
+    df = 0.03 / (3 * b_eff ** 2)
+    freqs = np.arange(1 / pmax, 1 / pmin, df)
+    periods = np.sort(1 / freqs)
     coarse = BoxLeastSquares(tb, fb, dy=eb).power(periods, durations, objective='snr')
 
-    # Stage 2 — refine around the 5 strongest distinct peaks with full-baseline resolution
+    # Stage 2 — refine within ±3 coarse steps of the 5 strongest distinct peaks, at up to full-baseline
+    # resolution but never more than 3000 trial frequencies per peak (multi-year TESS gaps otherwise
+    # demand millions), on 4-min bins
     order = np.argsort(coarse.power)[::-1]
     peaks = []
     for j in order:
@@ -82,10 +85,12 @@ def bls_search(t, f, e, pmin, pmax):
         if len(peaks) == 5:
             break
     baseline = t.max() - t.min()
-    df_fine = durations.min() / (4 * baseline ** 2)
+    df_fine = max(durations.min() / (4 * baseline ** 2), 6 * df / 3000)
     fine = np.unique(np.concatenate([
-        1 / np.arange(1 / (p * 1.003), 1 / (p * 0.997), df_fine) for p in peaks]))
-    bls = BoxLeastSquares(t, f, dy=e)
+        1 / np.arange(1 / p - 3 * df, 1 / p + 3 * df, df_fine) for p in peaks]))
+    fine = fine[(fine >= pmin) & (fine <= pmax)]
+    tf, ff, ef = binned(4)
+    bls = BoxLeastSquares(tf, ff, dy=ef)
     res_fine = bls.power(fine, durations, objective='snr')
     i = int(np.argmax(res_fine.power))
     res = coarse  # the periodogram we plot is the full-range coarse one

@@ -1,0 +1,192 @@
+[
+ {
+  "tic": 413248763,
+  "gaia_id": "Gaia DR3 5664814198431308288",
+  "ra": 144.00748512333524,
+  "dec": -21.665200855258018,
+  "dist_pc": 9.44,
+  "star": {
+   "teff": 3490.0,
+   "radius_rsun": 0.36014399,
+   "logg": 4.86408997,
+   "mass_msun": 0.346,
+   "tmag": 8.74094009
+  },
+  "sectors": [
+   35,
+   62,
+   89,
+   99
+  ],
+  "obs_ids": [
+   "60671597",
+   "124168423",
+   "252320065",
+   "378419985"
+  ],
+  "date_range_btjd": [
+   2255.822,
+   4073.782
+  ],
+  "n_points": 64036,
+  "noise_ppm": 583.9,
+  "class": "Confirmed Exoplanet",
+  "requires_followup": false,
+  "period": 3.9305940935736796,
+  "t0_btjd": 2256.9589018414376,
+  "epoch_bjd": 2459256.9589,
+  "duration_h": 0.96,
+  "depth_ppm": 988.0,
+  "depth_err_ppm": 21.0,
+  "snr": 47.0,
+  "sde": 28.25,
+  "n_transits": 23,
+  "odd_even_sigma": 2.09,
+  "secondary_sigma": -0.35,
+  "vetting_flags": [],
+  "radius_earth": 1.23,
+  "insolation_earth": 14.805,
+  "a_au": 0.03422,
+  "match": {
+   "status": "KNOWN PLANET",
+   "name": "GJ 357 b",
+   "catalog_period": 3.9306,
+   "alias": 1,
+   "period_error_ppm": -1.5026780441863548
+  },
+  "figure": "/static/hunter/TIC413248763_s1.png",
+  "checks_not_done": [
+   "pixel-level centroid / difference-image check",
+   "SIMBAD",
+   "ground-based follow-up"
+  ],
+  "analysed_utc": "2026-12-19T20:01:27Z",
+  "version": "BK-08 hunter 1.0"
+ },
+ {
+  "tic": 98796344,
+  "gaia_id": "Gaia DR3 5153091836072107136",
+  "ra": 45.462424511757,
+  "dec": -16.59453280551054,
+  "dist_pc": 6.86,
+  "star": {
+   "teff": 3384.0,
+   "radius_rsun": 0.27595299,
+   "logg": 4.95336008,
+   "mass_msun": 0.249,
+   "tmag": 8.84294033
+  },
+  "sectors": [
+   4,
+   31,
+   108,
+   109
+  ],
+  "obs_ids": [
+   "61067642",
+   "28067296",
+   "455169148",
+   "455718118"
+  ],
+  "date_range_btjd": [
+   1410.907,
+   4345.283
+  ],
+  "n_points": 56739,
+  "noise_ppm": 1225.7,
+  "class": "False Positive",
+  "requires_followup": false,
+  "period": 1.3977320027791766,
+  "t0_btjd": 1411.7671267098235,
+  "epoch_bjd": 2458411.76713,
+  "duration_h": 6.0,
+  "depth_ppm": 661.0,
+  "depth_err_ppm": 10.3,
+  "snr": 64.0,
+  "sde": 9.57,
+  "n_transits": 61,
+  "odd_even_sigma": 6.62,
+  "secondary_sigma": -7.42,
+  "vetting_flags": [
+   "Odd/even depths differ at 6.6\u03c3 \u2014 likely an eclipsing binary at twice the period"
+  ],
+  "radius_earth": 0.77,
+  "insolation_earth": 37.976,
+  "a_au": 0.01539,
+  "match": {
+   "status": "NOT IN CATALOGUES \u2014 candidate for follow-up (requires independent vetting before any claim)"
+  },
+  "figure": "/static/hunter/TIC98796344_s1.png",
+  "checks_not_done": [
+   "pixel-level centroid / difference-image check",
+   "SIMBAD",
+   "ground-based follow-up"
+  ],
+  "analysed_utc": "2026-12-19T20:01:27Z",
+  "version": "BK-08 hunter 1.0"
+ },
+ {
+  "tic": 98796344,
+  "gaia_id": "Gaia DR3 5153091836072107136",
+  "ra": 45.462424511757,
+  "dec": -16.59453280551054,
+  "dist_pc": 6.86,
+  "star": {
+   "teff": 3384.0,
+   "radius_rsun": 0.27595299,
+   "logg": 4.95336008,
+   "mass_msun": 0.249,
+   "tmag": 8.84294033
+  },
+  "sectors": [
+   4,
+   31,
+   108,
+   109
+  ],
+  "obs_ids": [
+   "61067642",
+   "28067296",
+   "455169148",
+   "455718118"
+  ],
+  "date_range_btjd": [
+   1410.907,
+   4345.283
+  ],
+  "n_points": 56739,
+  "noise_ppm": 1225.7,
+  "class": "Confirmed Exoplanet",
+  "requires_followup": false,
+  "period": 5.358776646068738,
+  "t0_btjd": 1412.7041267098236,
+  "epoch_bjd": 2458412.70413,
+  "duration_h": 1.44,
+  "depth_ppm": 2096.4,
+  "depth_err_ppm": 49.4,
+  "snr": 42.4,
+  "sde": 8.45,
+  "n_transits": 10,
+  "odd_even_sigma": 2.22,
+  "secondary_sigma": 0.44,
+  "vetting_flags": [],
+  "radius_earth": 1.38,
+  "insolation_earth": 6.329,
+  "a_au": 0.0377,
+  "match": {
+   "status": "KNOWN PLANET",
+   "name": "LTT 1445 A b",
+   "catalog_period": 5.3587635,
+   "alias": 1,
+   "period_error_ppm": 2.4531906917688397
+  },
+  "figure": "/static/hunter/TIC98796344_s2.png",
+  "checks_not_done": [
+   "pixel-level centroid / difference-image check",
+   "SIMBAD",
+   "ground-based follow-up"
+  ],
+  "analysed_utc": "2026-12-19T20:01:27Z",
+  "version": "BK-08 hunter 1.0"
+ }
+]

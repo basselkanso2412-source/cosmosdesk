@@ -264,7 +264,7 @@ function switchTab(tab) {
   if (tab === 'debunked')      initDebunked();
   if (tab === 'scale')         initScale();
   if (tab === 'finetune')      initFineTune();
-  if (tab === 'exo')           initExo();
+  if (tab === 'exo')         { initExo(); initHunter(); }
   if (tab === 'sky')           initSky();
   if (tab === 'tess')          initTess();
   if (tab === 'media')         initMedia();
@@ -3045,7 +3045,7 @@ async function initSkyWindow() {
   }
   const al = A.aladin('#sky-aladin', {
     survey: 'P/DSS2/color', projection: 'AIT', cooFrame: 'equatorial', fov: 220, target: '0 +20',
-    showReticle: true, showZoomControl: true, showFullscreenControl: true, showLayersControl: true,
+    showReticle: true, showZoomControl: true, showFullscreenControl: false, showLayersControl: true,
     showGotoControl: false, showProjectionControl: false, showCooGridControl: true, showFrame: true,
   });
   skyMap.aladin = al;
@@ -3069,6 +3069,7 @@ async function initSkyWindow() {
   });
   document.getElementById('sky-aladin').addEventListener('pointerdown', () => { skyMap.userPaused = true; setSkyTour(false); });
   setHud('Whole sky', `${sky.data.objects.length} live targets from tonight's ZTF alerts`);
+  initSkyExtras();
   setTimeout(() => { if (!skyMap.userPaused) setSkyTour(true); }, 3000);
 }
 
@@ -3091,7 +3092,8 @@ function skyTrack(o, fromTour = false) {
   setHud(`${o.oid} · ${o.cls}`,
     `${escHtml(o.hunt_label)} · ${(o.prob * 100).toFixed(0)}% · first seen ${o.age_days < 1 ? (o.age_days * 24).toFixed(0) + ' h' : o.age_days.toFixed(1) + ' d'} ago` +
     (o.peak_mag ? ` · peak ${o.peak_mag} mag` : '') +
-    `<br><span class="sky-hud-coord">RA ${o.ra.toFixed(5)}° · Dec ${o.dec >= 0 ? '+' : ''}${o.dec.toFixed(5)}° · BK357 score ${o.score.toFixed(1)}</span>`);
+    `<br><span class="sky-hud-coord">RA ${o.ra.toFixed(5)}° · Dec ${o.dec >= 0 ? '+' : ''}${o.dec.toFixed(5)}° · BK357 score ${o.score.toFixed(1)}</span>` +
+    skyGeoLine(o));
   document.querySelectorAll('.sky-card').forEach(c => c.classList.toggle('tracked', c.dataset.oid === o.oid));
 }
 
@@ -3207,4 +3209,226 @@ function renderTessGrid() {
   document.getElementById('tess-grid').innerHTML = list.length
     ? list.map(tessCardHTML).join('')
     : '<div class="exo-empty">Nothing here yet.</div>';
+}
+
+// ── Sky window: galactic geometry, Milky Way centre, click-to-identify ──────
+const SGR_A = { ra: 266.41683, dec: -29.00781 };      // Sagittarius A*, the Milky Way's central black hole
+const GC_DIST_LY = 26670;                              // 8.178 kpc, GRAVITY Collaboration 2019
+
+function toGalactic(ra, dec) {
+  // IAU J2000 equatorial → galactic rotation
+  const r = Math.PI / 180, a = ra * r, d = dec * r;
+  const x = Math.cos(d) * Math.cos(a), y = Math.cos(d) * Math.sin(a), z = Math.sin(d);
+  const M = [[-0.0548755604, -0.8734370902, -0.4838350155],
+             [ 0.4941094279, -0.4448296300,  0.7469822445],
+             [-0.8676661490, -0.1980763734,  0.4559837762]];
+  const gx = M[0][0] * x + M[0][1] * y + M[0][2] * z;
+  const gy = M[1][0] * x + M[1][1] * y + M[1][2] * z;
+  const gz = M[2][0] * x + M[2][1] * y + M[2][2] * z;
+  let l = Math.atan2(gy, gx) / r; if (l < 0) l += 360;
+  return { l, b: Math.asin(gz) / r };
+}
+
+function angSep(ra1, de1, ra2, de2) {
+  const r = Math.PI / 180;
+  const c = Math.sin(de1 * r) * Math.sin(de2 * r) + Math.cos(de1 * r) * Math.cos(de2 * r) * Math.cos((ra1 - ra2) * r);
+  return Math.acos(Math.min(1, Math.max(-1, c))) / r;
+}
+
+// Where is each kind of object, physically? (what can honestly be said without a redshift)
+const SKY_WHERE = {
+  SN: 'In another galaxy, typically hundreds of millions of light-years away (exact distance needs a redshift)',
+  SNIa: 'In another galaxy', SNII: 'In another galaxy', SNIbc: 'In another galaxy',
+  TDE: 'In the core of another galaxy, typically hundreds of millions to billions of light-years away',
+  SLSN: 'In a distant (often small) galaxy, typically billions of light-years away',
+  'CV/Nova': 'Inside our Milky Way, typically hundreds to tens of thousands of light-years away',
+  Microlensing: 'Inside our Milky Way: a lens star (or planet) passing in front of a background star',
+};
+
+function skyGeoLine(o) {
+  const g = toGalactic(o.ra, o.dec);
+  const sep = angSep(o.ra, o.dec, SGR_A.ra, SGR_A.dec);
+  return `<br><span class="sky-hud-coord">Galactic l ${g.l.toFixed(2)}° · b ${g.b >= 0 ? '+' : ''}${g.b.toFixed(2)}° ·
+    ${sep.toFixed(1)}° from the Milky Way centre on the sky</span>
+    <br><span class="sky-hud-where">${escHtml(SKY_WHERE[o.cls] || '')}</span>`;
+}
+
+function initSkyExtras() {
+  const al = skyMap.aladin;
+  if (!al || skyMap.extras) return;
+  skyMap.extras = true;
+
+  const win = document.querySelector('.sky-window');
+  document.getElementById('sky-fullscreen').addEventListener('click', () => {
+    const req = win.requestFullscreen || win.webkitRequestFullscreen;
+    if (req) req.call(win);
+  });
+  const onFs = () => {
+    const fs = (document.fullscreenElement || document.webkitFullscreenElement) === win;
+    win.classList.toggle('is-fullscreen', fs);
+    document.getElementById('sky-info').hidden = true;
+    window.dispatchEvent(new Event('resize'));        // let Aladin re-measure the canvas
+    if (fs && !skyMap.touring) { skyMap.userPaused = false; setSkyTour(true); }   // keep tracking live
+  };
+  document.addEventListener('fullscreenchange', onFs);
+  document.addEventListener('webkitfullscreenchange', onFs);
+
+  document.getElementById('sky-milkyway').addEventListener('click', () => {
+    skyMap.userPaused = true; setSkyTour(false);
+    if (al.animateToRaDec) { al.setFoV(120); al.animateToRaDec(SGR_A.ra, SGR_A.dec, 2.5); setTimeout(() => al.setFoV(40), 2700); }
+    else { al.gotoRaDec(SGR_A.ra, SGR_A.dec); al.setFoV(40); }
+    const inside = sky.data.objects.filter(o => ['CV/Nova', 'Microlensing'].includes(o.cls)).length;
+    setHud('Sagittarius A* · centre of the Milky Way',
+      `A black hole of 4.3 million Suns, about <b>${GC_DIST_LY.toLocaleString()} light-years</b> from Earth
+       (8.18 kpc, GRAVITY Collaboration 2019). The ZTF camera that detects the robots' targets is here on Earth, at Palomar.
+       <br>${inside} of tonight's ${sky.data.objects.length} targets are inside our galaxy (novae, microlensing);
+       the supernovae and black-hole events are in other galaxies, far beyond this centre.
+       <br><span class="sky-hud-coord">Galactic l 0° · b 0° · the dust lane hides it from visible-light surveys</span>`);
+  });
+
+  al.on('click', e => {
+    if (!e || e.isDragging) return;
+    let ra = e.ra, dec = e.dec;
+    if ((ra == null || dec == null) && e.x != null && al.pix2world) [ra, dec] = al.pix2world(e.x, e.y);
+    if (ra == null || dec == null) return;
+    skyMap.userPaused = true; setSkyTour(false);
+    identifySky(ra, dec);
+  });
+}
+
+async function identifySky(ra, dec) {
+  const box = document.getElementById('sky-info');
+  const g = toGalactic(ra, dec);
+  box.hidden = false;
+  box.innerHTML = `<div class="sky-info-head">Identifying RA ${ra.toFixed(4)}° · Dec ${dec >= 0 ? '+' : ''}${dec.toFixed(4)}°…</div>`;
+  let d;
+  try {
+    d = await (await fetch(`/api/sky/whatis?ra=${ra.toFixed(5)}&dec=${dec.toFixed(5)}`)).json();
+  } catch { box.innerHTML += '<div>Lookup failed: try again.</div>'; return; }
+  const s = d.sources || {}, ga = s.gaia || {}, si = s.simbad || {}, vx = s.vsx || {};
+  const rows = [];
+  if (si.found) rows.push(`<b>${escHtml(si.name)}</b> · ${escHtml(si.type || '')}${si.sp_type ? ' · ' + escHtml(si.sp_type) : ''} <small>(SIMBAD)</small>`);
+  else if (si.error) rows.push('<small>SIMBAD: service unavailable right now</small>');
+  if (ga.found) {
+    rows.push(`<b>${escHtml(ga.id)}</b> <small>${ga.sep_arcsec}″ from click</small>`);
+    rows.push(`Brightness G = ${ga.G_mag?.toFixed(2)} mag${ga.teff_K ? ` · surface ≈ ${Math.round(ga.teff_K).toLocaleString()} K` : ''}`);
+    rows.push(ga.distance ? `Distance <b>${ga.distance.ly.toLocaleString()} light-years</b> (${ga.distance.pc} pc, Gaia parallax)`
+                          : `<small>${escHtml(ga.note || '')}</small>`);
+    if (ga.rv_kms != null) rows.push(`Moving ${ga.rv_kms > 0 ? 'away at' : 'towards us at'} ${Math.abs(ga.rv_kms).toFixed(1)} km/s`);
+  } else if (ga.error) rows.push('<small>Gaia: service unavailable right now</small>');
+  else rows.push('<small>No Gaia star within 10″. The brightest stars saturate Gaia, and faint galaxies are not in it.</small>');
+  if (vx.match) rows.push(`<span class="sky-chk bad">Known variable: ${escHtml(vx.name)} (${escHtml(vx.type)}${vx.period_d ? ', P = ' + parseFloat(vx.period_d) + ' d' : ''})</span>`);
+  else if (vx.checked) rows.push('<span class="sky-chk good">Not a known variable star (VSX)</span>');
+  const near = sky.data.objects.find(o => angSep(o.ra, o.dec, ra, dec) * 3600 < 15);
+  if (near) rows.push(`<span class="sky-chk info">BK357 target: ${escHtml(near.oid)} (${escHtml(near.cls)})</span>`);
+  box.innerHTML = `
+    <button class="sky-info-close" aria-label="Close">✕</button>
+    <div class="sky-info-head">RA ${ra.toFixed(4)}° · Dec ${dec >= 0 ? '+' : ''}${dec.toFixed(4)}° · l ${g.l.toFixed(2)}° b ${g.b >= 0 ? '+' : ''}${g.b.toFixed(2)}°</div>
+    ${rows.map(r => `<div>${r}</div>`).join('')}
+    <div class="sky-info-src">Gaia DR3 (ESA) · SIMBAD (CDS) · AAVSO VSX</div>`;
+  box.querySelector('.sky-info-close').onclick = () => { box.hidden = true; };
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// BK-08 DISCOVERY HUNTER — results committed by the GitHub Actions worker
+// ══════════════════════════════════════════════════════════════════════════
+const HUNT_RAW = 'https://raw.githubusercontent.com/basselkanso2412-source/cosmosdesk/master';
+const HUNT_CLASSES = ['Independent Unverified Candidate', 'Published Candidate', 'Confirmed Exoplanet', 'False Positive'];
+const HUNT_CLS = { 'Independent Unverified Candidate': 'iuc', 'Published Candidate': 'pub', 'Confirmed Exoplanet': 'conf', 'False Positive': 'fp' };
+let hunt = { sum: null, sigs: [], filter: 'all' };
+
+async function initHunter() {
+  const el = document.getElementById('hunt-status');
+  if (!el || el.dataset.init) return;
+  el.dataset.init = '1';
+  document.getElementById('hunt-json').href = HUNT_RAW + '/data/hunter/signals.json';
+  document.getElementById('hunt-csv').onclick = huntCsv;
+  document.getElementById('hunt-filter').addEventListener('click', e => {
+    const b = e.target.closest('.exo-chip'); if (!b) return;
+    hunt.filter = b.dataset.c;
+    document.querySelectorAll('#hunt-filter .exo-chip').forEach(x => x.classList.toggle('active', x === b));
+    renderHuntGrid();
+  });
+  try {
+    const bust = '?t=' + Math.floor(Date.now() / 300000);           // refresh at most every 5 min
+    const [s, g] = await Promise.all([fetch(HUNT_RAW + '/data/hunter/summary.json' + bust), fetch(HUNT_RAW + '/data/hunter/signals.json' + bust)]);
+    if (!s.ok) throw new Error('no results published yet');
+    hunt.sum = await s.json(); hunt.sigs = g.ok ? await g.json() : [];
+  } catch (e) {
+    el.innerHTML = `<span class="exo-warn">Hunter offline or no run published yet</span> (${escHtml(String(e.message || e))}).`;
+    document.getElementById('hunt-dot').style.background = 'var(--astronomy)';
+    return;
+  }
+  const S = hunt.sum, last = S.last_run || {};
+  const ageH = (Date.now() - Date.parse(S.updated_utc)) / 3.6e6;
+  const live = ageH < 6;                                            // green only if a scan actually finished recently
+  document.getElementById('hunt-dot').style.background = live ? 'var(--evolution)' : 'var(--astronomy)';
+  const c = S.signals_by_class || {};
+  el.innerHTML = `
+    <div class="hunt-stats">
+      <div><b>${S.stars_searched.toLocaleString()}</b><span>stars searched</span></div>
+      <div><b>${S.targets_total.toLocaleString()}</b><span>on the list (≤ 30 pc)</span></div>
+      <div><b>${(S.stars_no_data || 0).toLocaleString()}</b><span>no 2-min TESS data</span></div>
+      <div class="iuc"><b>${c['Independent Unverified Candidate'] || 0}</b><span>unverified candidates</span></div>
+      <div><b>${c['Confirmed Exoplanet'] || 0}</b><span>known planets recovered</span></div>
+      <div><b>${c['False Positive'] || 0}</b><span>false positives rejected</span></div>
+    </div>
+    <div class="sky-meta">${live ? 'Worker active' : 'Waiting for the next scheduled scan'} · last scan finished ${escHtml(S.updated_utc)}
+      (${ageH < 1 ? Math.round(ageH * 60) + ' min' : ageH.toFixed(1) + ' h'} ago) · ${last.stars ?? 0} stars that run, ${last.errors ?? 0} errors ·
+      ${escHtml(S.version)} · commit ${escHtml(last.commit || '')}</div>`;
+  const counts = {}; hunt.sigs.forEach(x => { counts[x.class] = (counts[x.class] || 0) + 1; });
+  document.getElementById('hunt-filter').innerHTML = `<button class="exo-chip active" data-c="all">All (${hunt.sigs.length})</button>` +
+    HUNT_CLASSES.filter(k => counts[k]).map(k => `<button class="exo-chip" data-c="${k}">${k} (${counts[k]})</button>`).join('');
+  renderHuntGrid();
+}
+
+function renderHuntGrid() {
+  const order = k => HUNT_CLASSES.indexOf(k);
+  const list = hunt.sigs.filter(x => hunt.filter === 'all' || x.class === hunt.filter)
+    .sort((a, b) => order(a.class) - order(b.class) || b.sde - a.sde);
+  document.getElementById('hunt-grid').innerHTML = list.length ? list.map(huntCard).join('')
+    : '<div class="exo-empty">No signals yet in this class. The hunter keeps searching every 4 hours.</div>';
+}
+
+function huntCard(g) {
+  const st = g.star || {}, m = g.match || {};
+  const iuc = g.class === 'Independent Unverified Candidate';
+  const btjd = r => r ? `${new Date((r + 2457000 - 2440587.5) * 864e5).toISOString().slice(0, 10)}` : '?';
+  const dr = g.date_range_btjd || [];
+  return `
+    <article class="hunt-card ${HUNT_CLS[g.class] || ''}">
+      ${g.figure ? `<a href="${HUNT_RAW + g.figure}" target="_blank" rel="noopener"><img src="${HUNT_RAW + g.figure}" alt="Raw, detrended and phase-folded TESS light curve of TIC ${g.tic}" loading="lazy"></a>` : ''}
+      <div class="hunt-body">
+        <div class="hunt-cls">${escHtml(g.class)}${g.requires_followup ? ' · Requires Follow-up' : ''}</div>
+        <div class="sky-oid">TIC ${g.tic}</div>
+        <div class="sky-hunt">${escHtml(g.gaia_id || '')} · ${g.dist_pc} pc (${(g.dist_pc * 3.2616).toFixed(1)} ly)</div>
+        <table class="exo-table hunt-table">
+          <tr><th>Position</th><td>RA ${g.ra.toFixed(5)}° · Dec ${g.dec >= 0 ? '+' : ''}${g.dec.toFixed(5)}°</td></tr>
+          <tr><th>Star (TIC)</th><td>${st.teff ?? '?'} K · ${st.radius_rsun ?? '?'} R☉ · ${st.mass_msun ?? '?'} M☉ · T = ${st.tmag ?? '?'}</td></tr>
+          <tr><th>TESS data</th><td>sectors ${(g.sectors || []).join(', ')} · ${btjd(dr[0])} → ${btjd(dr[1])} · ${(g.n_points || 0).toLocaleString()} pts · ${g.noise_ppm} ppm/2 min</td></tr>
+          <tr><th>Signal</th><td>P ${g.period.toFixed(5)} d · depth ${Math.round(g.depth_ppm)} ± ${Math.round(g.depth_err_ppm)} ppm · ${g.duration_h} h</td></tr>
+          <tr><th>Significance</th><td>SDE ${g.sde} · SNR ${g.snr} · ${g.n_transits} transits</td></tr>
+          <tr><th>If a planet</th><td>${g.radius_earth ?? '?'} R⊕ · ${g.insolation_earth ?? '?'} × Earth's starlight</td></tr>
+          <tr><th>FP checks</th><td>odd/even ${g.odd_even_sigma}σ · secondary ${g.secondary_sigma}σ${g.vetting_flags?.length ? ' · ' + g.vetting_flags.map(escHtml).join('; ') : ' · passed'}</td></tr>
+          <tr><th>Not yet done</th><td>${(g.checks_not_done || []).map(escHtml).join(', ')}</td></tr>
+          <tr><th>Catalogues</th><td>${escHtml(m.status || '')}${m.name ? ' · ' + escHtml(m.name) + ' (P ' + m.catalog_period + ' d)' : ''}</td></tr>
+          <tr><th>Analysis</th><td>${escHtml(g.version || '')} · ${escHtml(g.analysed_utc || '')}</td></tr>
+        </table>
+        <div class="sky-links">
+          <a class="exo-link" href="https://exofop.ipac.caltech.edu/tess/target.php?id=${g.tic}" target="_blank" rel="noopener">ExoFOP ↗</a>
+          <a class="exo-link" href="https://mast.stsci.edu/portal/Mashup/Clients/Mast/Portal.html?searchQuery=TIC%20${g.tic}" target="_blank" rel="noopener">MAST data ↗</a>
+          ${iuc ? `<a class="sky-track-btn" href="/submit/ctoi/${g.tic}/${g.period.toFixed(6)}">Prepare CTOI ↗</a>` : ''}
+        </div>
+      </div>
+    </article>`;
+}
+
+function huntCsv() {
+  const cols = ['tic', 'gaia_id', 'class', 'ra', 'dec', 'dist_pc', 'period', 'epoch_bjd', 'depth_ppm', 'depth_err_ppm', 'duration_h',
+                'sde', 'snr', 'n_transits', 'odd_even_sigma', 'secondary_sigma', 'radius_earth', 'insolation_earth', 'sectors', 'analysed_utc', 'version'];
+  const q = v => `"${String(Array.isArray(v) ? v.join(' ') : v ?? '').replace(/"/g, '""')}"`;
+  const csv = [cols.join(',')].concat(hunt.sigs.map(g => cols.map(c => q(g[c])).join(','))).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = 'bk357_hunter_signals.csv'; a.click();
 }
