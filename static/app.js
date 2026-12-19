@@ -3273,6 +3273,8 @@ function initSkyExtras() {
   document.addEventListener('fullscreenchange', onFs);
   document.addEventListener('webkitfullscreenchange', onFs);
 
+  document.getElementById('sky-tess').addEventListener('click', showTessNow);
+
   document.getElementById('sky-milkyway').addEventListener('click', () => {
     skyMap.userPaused = true; setSkyTour(false);
     if (al.animateToRaDec) { al.setFoV(120); al.animateToRaDec(SGR_A.ra, SGR_A.dec, 2.5); setTimeout(() => al.setFoV(40), 2700); }
@@ -3431,4 +3433,40 @@ function huntCsv() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
   a.download = 'bk357_hunter_signals.csv'; a.click();
+}
+
+
+// ── TESS now: the real field of view of NASA's TESS for the current sector ──
+async function showTessNow() {
+  const al = skyMap.aladin;
+  if (!al) return;
+  skyMap.userPaused = true; setSkyTour(false);
+  let P = skyMap.tessPointing;
+  if (!P) {
+    try { P = skyMap.tessPointing = await (await fetch('/static/tess/pointing.json')).json(); }
+    catch { setHud('TESS', 'Pointing data unavailable.'); return; }
+  }
+  const now = Date.now();
+  const sec = P.sectors.find(x => Date.parse(x.start_utc + 'Z') <= now && now <= Date.parse(x.end_utc + 'Z'))
+           || P.sectors.find(x => Date.parse(x.start_utc + 'Z') > now) || P.sectors[P.sectors.length - 1];
+  if (!skyMap.tessOverlay) {
+    skyMap.tessOverlay = A.graphicOverlay({ color: '#38bdf8', lineWidth: 1.5, name: 'TESS field of view' });
+    al.addOverlay(skyMap.tessOverlay);
+  }
+  skyMap.tessOverlay.removeAll && skyMap.tessOverlay.removeAll();
+  sec.ccds.forEach(c => skyMap.tessOverlay.add(A.polygon(c.corners)));
+  // aim at the middle of the strip (cameras 2–3)
+  const mid = sec.ccds.filter(c => c.camera === 2 || c.camera === 3).flatMap(c => c.corners);
+  const vx = mid.reduce((s, [ra, de]) => { const r = Math.PI / 180;
+    return [s[0] + Math.cos(de * r) * Math.cos(ra * r), s[1] + Math.cos(de * r) * Math.sin(ra * r), s[2] + Math.sin(de * r)]; }, [0, 0, 0]);
+  const ra = ((Math.atan2(vx[1], vx[0]) * 180 / Math.PI) + 360) % 360, dec = Math.atan2(vx[2], Math.hypot(vx[0], vx[1])) * 180 / Math.PI;
+  if (al.animateToRaDec) { al.setFoV(140); al.animateToRaDec(ra, dec, 2.5); setTimeout(() => al.setFoV(110), 2700); }
+  else { al.gotoRaDec(ra, dec); al.setFoV(110); }
+  const live = Date.parse(sec.start_utc + 'Z') <= now && now <= Date.parse(sec.end_utc + 'Z');
+  const fmt = d => new Date(d + 'Z').toUTCString().slice(5, 16);
+  setHud(`TESS Sector ${sec.sector}${live ? ' · observing now' : ' · next'}`,
+    `${fmt(sec.start_utc)} → ${fmt(sec.end_utc)} · the blue squares are TESS's 16 CCDs (4 cameras, a 24° × 96° strip of sky).
+     Every star inside is photographed every 200 s; selected targets every 2 min. The BK-08 hunter searches these light curves
+     once NASA releases them (~1–2 months after the sector).
+     <br><span class="sky-hud-coord">${escHtml(P.source)}</span>`);
 }
