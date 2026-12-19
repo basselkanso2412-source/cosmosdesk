@@ -8,8 +8,8 @@
  "stars_error": 0,
  "signals_by_class": {
   "Confirmed Exoplanet": 2,
-  "False Positive": 37,
-  "Independent Unverified Candidate": 4
+  "False Positive": 26,
+  "Requires Follow-up": 1
  },
  "last_run": {
   "started_utc": "2026-12-19T20:09:37Z",
