@@ -2972,3 +2972,22 @@ blockquote.es-quote {
 .hunt-valid { font-size: 12.5px; color: var(--tx3); margin: 14px 0 0; }
 a.sky-track-btn { text-decoration: none; }
 @media (max-width: 640px) { .hunt-grid { grid-template-columns: 1fr; } .hunt-sec { padding: 14px; } }
+
+/* Sky Scanner: live strip + newest-alert feed */
+.sky-live { margin-bottom: 14px; }
+.sky-live-row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font: 12px var(--mono); color: var(--tx2);
+  background: #020610; border: 1px solid var(--b1); border-radius: 10px; padding: 8px 12px; margin-bottom: 8px; }
+.sky-live-row b { color: var(--tx); }
+.sky-live-row .on b { color: #4ade80; } .sky-live-row .off { color: #fbbf24; }
+.sky-live-badge { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; color: #86efac; letter-spacing: .12em; }
+.sky-feed { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; align-items: stretch; }
+.sky-feed-title { flex: 0 0 auto; font: 600 11px var(--mono); color: var(--tx3); align-self: center; max-width: 150px; }
+.sky-feed-title small { display: block; font-weight: 400; }
+.sky-feed-item { flex: 0 0 auto; background: var(--s1); border: 1px solid var(--b1); border-radius: 8px; padding: 6px 10px;
+  color: var(--tx2); font: 11px var(--mono); cursor: pointer; text-align: left; display: flex; flex-direction: column; gap: 1px; }
+.sky-feed-item b { color: var(--tx); } .sky-feed-item em { font-style: normal; color: var(--tx3); }
+.sky-feed-item:hover { border-color: var(--b3); }
+.sky-feed-item.new { border-color: #4ade80; animation: sky-new 1.5s ease 3; }
+.sky-feed-item i { font-style: normal; font-weight: 800; color: #04110a; background: #4ade80; border-radius: 3px; padding: 0 4px; align-self: flex-start; }
+@keyframes sky-new { 50% { box-shadow: 0 0 0 3px rgba(74,222,128,.35); } }
+.sky-fs-live { margin-top: 10px; font: 600 13px var(--mono); color: #c8d1e6; letter-spacing: .06em; text-shadow: 0 1px 6px #000; }

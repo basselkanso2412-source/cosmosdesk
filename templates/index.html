@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/style.css?v=20261219f" />
+  <link rel="stylesheet" href="/static/style.css?v=20261219g" />
 </head>
 <body>
 
@@ -709,6 +709,10 @@
         </div>
 
         <div class="sky-status" id="sky-status"></div>
+        <div class="sky-live" id="sky-live">
+          <div class="sky-live-row" id="sky-live-status"></div>
+          <div class="sky-feed" id="sky-feed"><div class="sky-feed-title">Connecting to the ZTF alert stream…</div></div>
+        </div>
 
         <div class="sky-window">
           <div id="sky-aladin" aria-label="Interactive map of the real sky with tracked objects"></div>
@@ -716,6 +720,7 @@
             <div class="sky-fs-kicker"><span class="exo-live-dot"></span> LIVE TRANSIENT SKY · LIVE FROM THE UNIVERSE</div>
             <div class="sky-fs-name">BK357 Sky Scanner</div>
             <div class="sky-fs-sub">Online Telescope</div>
+            <div class="sky-fs-live" id="sky-fs-live"></div>
           </div>
           <div class="sky-hud" id="sky-hud">
             <div class="sky-hud-kicker"><span class="exo-live-dot"></span> BK357 TRACKING</div>
@@ -952,6 +957,6 @@
   </div>
 </div>
 
-<script src="/static/app.js?v=20261219f"></script>
+<script src="/static/app.js?v=20261219g"></script>
 </body>
 </html>

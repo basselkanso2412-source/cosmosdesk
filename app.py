@@ -11,7 +11,7 @@ from debunked_data import DEBUNKED
 from arguments_data import FALLACIES, SCRIPTURE_VS_SCIENCE, DESIGNED_VS_ACTUAL, PHILOSOPHY_TREE
 from articles_data import ARTICLES
 from exoplanet_scan import get_scan, GALLERY as EXO_GALLERY
-from sky_scan import get_sky_scan, what_is
+from sky_scan import get_sky_scan, what_is, live_feed
 import html as _html
 import registry_drafts as rd
 
@@ -190,6 +190,18 @@ def tess_discoveries():
     data['finds'].sort(key=lambda f: order.get(f.get('status'), 9))                 # …within each status
     resp = jsonify(data)
     resp.headers['Cache-Control'] = 'public, max-age=300, s-maxage=3600'
+    return resp
+
+
+@app.route('/api/sky/live')
+def sky_live():
+    """Newest ZTF detections (refreshed every minute)."""
+    try:
+        data = live_feed()
+    except Exception as e:
+        return jsonify({'error': 'ALeRCE unreachable: ' + type(e).__name__}), 502
+    resp = jsonify(data)
+    resp.headers['Cache-Control'] = 'public, max-age=30, s-maxage=60, stale-while-revalidate=120'
     return resp
 
 

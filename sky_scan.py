@@ -396,3 +396,31 @@ def what_is(ra, dec, radius_arcsec=10):
             except Exception as e:
                 out['sources'][k] = {'error': f'{type(e).__name__}: service unavailable'}
     return out
+
+
+# ── Live feed: the most recent ZTF detections, any class ────────────────────
+
+_live = {'t': 0.0, 'data': None}
+
+
+def live_feed(n=25):
+    """Newest ZTF alerts processed by ALeRCE (refreshed at most once a minute)."""
+    if _live['data'] and time.time() - _live['t'] < 60:
+        return _live['data']
+    items = _get(ALERCE + '/objects/', params=[('classifier', 'stamp_classifier'), ('order_by', 'lastmjd'),
+                                                ('order_mode', 'DESC'), ('page_size', 80)], timeout=30).json().get('items', [])
+    seen, out = set(), []
+    for it in items:                                   # one row per object (ALeRCE lists each classifier version)
+        if it['oid'] in seen:
+            continue
+        seen.add(it['oid'])
+        out.append({'oid': it['oid'], 'cls': it['class'], 'prob': round(it['probability'], 2), 'ndet': it['ndet'],
+                    'firstmjd': it['firstmjd'], 'lastmjd': it['lastmjd'], 'ra': it['meanra'], 'dec': it['meandec'],
+                    'alerce_url': f'https://alerce.online/object/{it["oid"]}'})
+        if len(out) >= n:
+            break
+    data = {'fetched_utc': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'mjd_now': round(_mjd_now(), 5),
+            'latest_mjd': max((o['lastmjd'] for o in out), default=None), 'alerts': out,
+            'source': 'ZTF alert stream via ALeRCE (stamp classifier)'}
+    _live.update(t=time.time(), data=data)
+    return data

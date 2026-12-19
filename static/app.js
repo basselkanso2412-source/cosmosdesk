@@ -2916,6 +2916,7 @@ async function loadSky() {
   renderSkyFilters();
   renderSkyGrid();
   initSkyWindow();
+  startSkyLive();
 }
 
 function renderSkyStatus() {
@@ -3049,17 +3050,15 @@ async function initSkyWindow() {
     showGotoControl: false, showProjectionControl: false, showCooGridControl: true, showFrame: true,
   });
   skyMap.aladin = al;
-  // one catalogue layer per hunt type, coloured like the legend
-  const layers = {};
+  // one catalogue layer per hunt type, coloured like the legend; plus one for the newest raw alerts
+  skyMap.layers = {};
   sky.data.hunts.forEach(h => {
-    layers[h.key] = A.catalog({ name: h.label, color: SKY_COLORS[h.key] || '#fff', sourceSize: 16, shape: 'circle' });
-    al.addCatalog(layers[h.key]);
+    skyMap.layers[h.key] = A.catalog({ name: h.label, color: SKY_COLORS[h.key] || '#fff', sourceSize: 16, shape: 'circle' });
+    al.addCatalog(skyMap.layers[h.key]);
   });
-  sky.data.objects.forEach(o => {
-    const desc = `${o.cls} · ${(o.prob * 100).toFixed(0)}% · ${o.age_days.toFixed(1)} d old` +
-      (o.peak_mag ? ` · peak ${o.peak_mag} mag` : '') + `<br><a href="${o.alerce_url}" target="_blank" rel="noopener">ALeRCE ↗</a>`;
-    layers[o.hunt]?.addSources([A.marker(o.ra, o.dec, { popupTitle: o.oid, popupDesc: desc })]);
-  });
+  skyMap.liveLayer = A.catalog({ name: 'Newest ZTF alerts', color: '#ffffff', sourceSize: 9, shape: 'plus' });
+  al.addCatalog(skyMap.liveLayer);
+  drawTargetMarkers();
   document.getElementById('sky-tour').addEventListener('click', () => {
     const on = !skyMap.touring; skyMap.userPaused = !on; setSkyTour(on);
   });
@@ -3104,8 +3103,12 @@ function setSkyTour(on) {
   const btn = document.getElementById('sky-tour');
   if (btn) btn.textContent = on ? '⏸ Pause tour' : '▶ Resume tour';
   if (!on) return;
-  const top = sky.data.objects.slice(0, 10);
-  const step = () => { skyTrack(top[skyMap.idx % top.length], true); skyMap.idx++; };
+  const step = () => {
+    const fresh = (skyMap.newQueue || []).shift();          // a brand-new alert jumps the queue
+    if (fresh) { skyTrackAlert(fresh); return; }
+    const all = sky.data.objects;
+    skyTrack(all[skyMap.idx % all.length], true); skyMap.idx++;
+  };
   step();
   skyMap.tourTimer = setInterval(step, 14000);   // time for the survey tiles to stream in
 }
@@ -3469,4 +3472,130 @@ async function showTessNow() {
      Every star inside is photographed every 200 s; selected targets every 2 min. The BK-08 hunter searches these light curves
      once NASA releases them (~1–2 months after the sector).
      <br><span class="sky-hud-coord">${escHtml(P.source)}</span>`);
+}
+
+
+// ══ LIVE: clock, Palomar night/day, newest-alert feed, auto-refresh ══════════
+const PALOMAR = { lat: 33.3563, lon: -116.8650 };
+
+function sunAltitude(date, lat, lon) {
+  // low-precision solar position (≈0.1°), enough to know whether ZTF can observe
+  const r = Math.PI / 180, d = date.getTime() / 864e5 + 2440587.5 - 2451545.0;
+  const g = (357.529 + 0.98560028 * d) * r, q = 280.459 + 0.98564736 * d;
+  const L = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * r, e = (23.439 - 0.00000036 * d) * r;
+  const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(e) * Math.sin(L));
+  const gmst = ((18.697374558 + 24.06570982441908 * d) % 24 + 24) % 24;
+  const ha = (gmst * 15 + lon) * r - ra;
+  return Math.asin(Math.sin(lat * r) * Math.sin(dec) + Math.cos(lat * r) * Math.cos(dec) * Math.cos(ha)) / r;
+}
+
+function palomarState(now) {
+  const alt = sunAltitude(now, PALOMAR.lat, PALOMAR.lon);
+  const night = alt < -12;                                   // ZTF observes from ~nautical twilight
+  let t = new Date(now);
+  for (let i = 0; i < 300; i++) {                            // find the next change, 5-min steps
+    t = new Date(t.getTime() + 300000);
+    if ((sunAltitude(t, PALOMAR.lat, PALOMAR.lon) < -12) !== night) break;
+  }
+  return { night, alt, next: t };
+}
+
+function agoText(hours) {
+  if (hours < 1 / 60) return 'seconds ago';
+  if (hours < 1) return `${Math.round(hours * 60)} min ago`;
+  if (hours < 48) return `${hours.toFixed(1)} h ago`;
+  return `${(hours / 24).toFixed(1)} days ago`;
+}
+
+function renderSkyLive() {
+  const el = document.getElementById('sky-live-status');
+  if (!el) return;
+  const now = new Date(), P = palomarState(now), f = skyMap.feed;
+  const dt = P.next - now, hh = Math.floor(dt / 3.6e6), mm = Math.round((dt % 3.6e6) / 6e4);
+  const pal = now.toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit' });
+  const lastH = f && f.latest_mjd ? (Date.now() / 864e5 + 40587 - f.latest_mjd) * 24 : null;
+  el.innerHTML = `
+    <span class="sky-live-badge"><span class="exo-live-dot"></span> LIVE</span>
+    <span>UTC <b>${now.toISOString().slice(11, 19)}</b></span>
+    <span>Palomar <b>${pal}</b></span>
+    <span class="${P.night ? 'on' : 'off'}">ZTF ${P.night ? '<b>observing now</b>' : 'in daylight'} ·
+      ${P.night ? 'dawn' : 'night begins'} in ${hh} h ${mm} min</span>
+    <span>Newest alert <b>${lastH == null ? '…' : agoText(lastH)}</b>${!P.night && lastH != null ? ' (end of last night)' : ''}</span>
+    <span>Feed checked ${skyMap.feedChecked ? agoText((Date.now() - skyMap.feedChecked) / 3.6e6) : '…'}</span>`;
+  const fs = document.getElementById('sky-fs-live');
+  if (fs) fs.textContent = `UTC ${now.toISOString().slice(11, 19)} · ZTF ${P.night ? 'observing now' : 'in daylight'} · newest alert ${lastH == null ? '…' : agoText(lastH)}`;
+}
+
+async function pollSkyFeed() {
+  let f;
+  try { f = await (await fetch('/api/sky/live')).json(); } catch { return; }
+  if (!f || !f.alerts) return;
+  skyMap.feedChecked = Date.now();
+  const known = skyMap.feedSeen || null;
+  skyMap.feedSeen = new Set([...(known || []), ...f.alerts.map(a => a.oid)]);
+  const fresh = known ? f.alerts.filter(a => !known.has(a.oid)) : [];
+  skyMap.feed = f;
+  if (fresh.length) {
+    skyMap.newQueue = (skyMap.newQueue || []).concat(fresh);
+    fresh.forEach(a => { a.isNew = true; });
+  }
+  if (skyMap.liveLayer) {
+    skyMap.liveLayer.removeAll && skyMap.liveLayer.removeAll();
+    skyMap.liveLayer.addSources(f.alerts.map(a => A.marker(a.ra, a.dec,
+      { popupTitle: a.oid, popupDesc: `${a.cls} ${(a.prob * 100).toFixed(0)}% · detected ${agoText((f.mjd_now - a.lastmjd) * 24)}` })));
+  }
+  const feed = document.getElementById('sky-feed');
+  feed.innerHTML = `<div class="sky-feed-title">Newest ZTF detections <small>${escHtml(f.source)} · every 90 s</small></div>` +
+    f.alerts.slice(0, 14).map(a => `
+      <button class="sky-feed-item${a.isNew ? ' new' : ''}" data-oid="${escHtml(a.oid)}">
+        ${a.isNew ? '<i>NEW</i>' : ''}<b>${escHtml(a.oid)}</b> <span>${escHtml(a.cls)} ${(a.prob * 100).toFixed(0)}%</span>
+        <em>${agoText((Date.now() / 864e5 + 40587 - a.lastmjd) * 24)}</em></button>`).join('');
+  renderSkyLive();
+}
+
+function skyTrackAlert(a) {
+  const al = skyMap.aladin; if (!al) return;
+  if (al.animateToRaDec) { al.setFoV(6); al.animateToRaDec(a.ra, a.dec, 2.5); setTimeout(() => al.setFoV(0.25), 2700); }
+  else { al.gotoRaDec(a.ra, a.dec); al.setFoV(0.25); }
+  const h = (Date.now() / 864e5 + 40587 - a.lastmjd) * 24;
+  setHud(`${a.isNew ? '🆕 ' : ''}${a.oid} · ${a.cls}`,
+    `Newest ZTF alert · detected ${agoText(h)} · ${a.ndet} detection${a.ndet > 1 ? 's' : ''} in its history ·
+     stamp classifier ${(a.prob * 100).toFixed(0)}% ${escHtml(a.cls)} (VS = variable star, AGN = active galaxy, SN = supernova-like)
+     <br><span class="sky-hud-coord">RA ${a.ra.toFixed(5)}° · Dec ${a.dec >= 0 ? '+' : ''}${a.dec.toFixed(5)}° ·
+     <a href="${a.alerce_url}" target="_blank" rel="noopener">ALeRCE ↗</a></span>`);
+}
+
+async function refreshSkyScan() {
+  try {
+    const d = await (await fetch('/api/sky/scan')).json();
+    if (!d.objects || d.generated_utc === sky.data.generated_utc) return;
+    sky.data = d;
+    renderSkyStatus(); renderSkyFilters(); renderSkyGrid(); drawTargetMarkers();
+  } catch { /* keep the current list */ }
+}
+
+function drawTargetMarkers() {
+  if (!skyMap.layers) return;
+  Object.values(skyMap.layers).forEach(l => l.removeAll && l.removeAll());
+  sky.data.objects.forEach(o => {
+    const desc = `${o.cls} · ${(o.prob * 100).toFixed(0)}% · ${o.age_days.toFixed(1)} d old` +
+      (o.peak_mag ? ` · peak ${o.peak_mag} mag` : '') + `<br><a href="${o.alerce_url}" target="_blank" rel="noopener">ALeRCE ↗</a>`;
+    skyMap.layers[o.hunt]?.addSources([A.marker(o.ra, o.dec, { popupTitle: o.oid, popupDesc: desc })]);
+  });
+}
+
+function startSkyLive() {
+  if (skyMap.liveStarted) return;
+  skyMap.liveStarted = true;
+  document.getElementById('sky-feed').addEventListener('click', e => {
+    const b = e.target.closest('.sky-feed-item'); if (!b || !skyMap.feed) return;
+    const a = skyMap.feed.alerts.find(x => x.oid === b.dataset.oid);
+    if (a) { skyMap.userPaused = true; setSkyTour(false); skyTrackAlert(a);
+             document.querySelector('.sky-window').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  });
+  renderSkyLive();
+  setInterval(renderSkyLive, 1000);                 // clock + Palomar status
+  pollSkyFeed();
+  setInterval(pollSkyFeed, 90000);                  // newest alerts
+  setInterval(refreshSkyScan, 600000);              // the robots' ranked list
 }
