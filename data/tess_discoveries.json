@@ -1,6 +1,6 @@
 {
   "about": "Stars the BK357 robots flagged in NASA TESS data and that no catalogue we checked lists. Status is set by hand (Bassel Kanso / BK357): robot_candidate -> checked -> submitted -> accepted (or rejected). Edit 'status' and 'status_note' here; the robot never changes an entry that is not robot_candidate.",
-  "updated_utc": "2026-12-19",
+  "updated_utc": "2026-12-20",
   "finds": [
     {
       "tic": 436693263,
@@ -187,5 +187,16 @@
       "constellation": "Cru (Crux)"
     }
   ],
-  "runs": []
+  "runs": [
+    {
+      "sector": 109,
+      "utc": "2026-12-20 12:19",
+      "light_curves": 11062,
+      "stars_searched": 1198,
+      "eclipse_hits": 12,
+      "not_in_catalogues": 0,
+      "added": 0,
+      "unchecked": []
+    }
+  ]
 }
