@@ -457,7 +457,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--state', default='bk357_notified.json')
-    ap.add_argument('--only', default='hunter,tess,sky,exo')
+    ap.add_argument('--only', default='hunter,tess', help='alert streams: hunter,tess,sky,exo')
     ap.add_argument('--zenodo-test', metavar='TIC', help='create one unpublished Zenodo draft for a TESS find, then stop')
     a = ap.parse_args()
     if a.zenodo_test:

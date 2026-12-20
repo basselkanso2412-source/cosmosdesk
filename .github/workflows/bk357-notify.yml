@@ -57,7 +57,10 @@ jobs:
           TNS_TYPE: ${{ secrets.TNS_TYPE }}
           ZENODO_TOKEN: ${{ secrets.ZENODO_TOKEN }}
           ZENODO_CREATOR: ${{ secrets.ZENODO_CREATOR }}
-        run: python scripts/bk357_notify.py --state bk357_notified.json
+        # Only actionable alerts: BK-08 planet candidates (passed deep vetting) and new TESS variable stars.
+        # Sky transients (need a spectrum) and habitable-zone news (NASA's finds) stay on the website only.
+        # To switch them back on: --only hunter,tess,sky,exo
+        run: python scripts/bk357_notify.py --state bk357_notified.json --only hunter,tess
 
       - name: Save alert state
         if: always()
