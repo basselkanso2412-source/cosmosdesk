@@ -3430,6 +3430,8 @@ function huntCard(g) {
         <div class="sky-links">
           <a class="exo-link" href="https://exofop.ipac.caltech.edu/tess/target.php?id=${g.tic}" target="_blank" rel="noopener">ExoFOP ↗</a>
           <a class="exo-link" href="https://mast.stsci.edu/portal/Mashup/Clients/Mast/Portal.html?searchQuery=TIC%20${g.tic}" target="_blank" rel="noopener">MAST data ↗</a>
+          ${dv && dv.passed === true && g.class !== 'False Positive' && g.class !== 'Requires Follow-up'
+            ? `<a class="sky-track-btn" href="/observe/${g.tic}/${g.period.toFixed(6)}">🔭 Plan iTelescope observation${iuc ? '' : ' (practice)'} ↗</a>` : ''}
           ${iuc ? `<a class="sky-track-btn" href="/submit/ctoi/${g.tic}/${g.period.toFixed(6)}">Prepare CTOI ↗</a>
           <a class="sky-track-btn" href="/submit/zenodo/hunter/${g.tic}/${g.period.toFixed(6)}">Zenodo record ↗</a>` : ''}
         </div>

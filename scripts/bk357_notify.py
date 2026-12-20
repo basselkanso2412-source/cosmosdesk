@@ -356,6 +356,42 @@ def hunter_items(state):
     return out
 
 
+def deep_row(g):
+    d = g.get('deep_vetting') or {}
+    return (f'<tr><td>Deep vetting</td><td style="color:#4ade80">PASSED on {len(d.get("sectors", []))} TESS sectors: '
+            f'{d.get("n_transits_measured")} transits measured one by one, {d.get("pdc_snr")}σ combined, '
+            f'{d.get("snr_without_2_deepest")}σ without the 2 deepest · raw SAP {d.get("sap_snr")}σ (ratio {d.get("sap_pdc_ratio")}) · '
+            f'centroid {d.get("centroid_cx_sigma")}σ / {d.get("centroid_cy_sigma")}σ · '
+            f'{"★ HABITABLE-ZONE PRIORITY" if g.get("hz_priority") else "not in the habitable-zone priority range"}</td></tr>')
+
+
+def plan_block(g):
+    import observe_plan as op
+    try:
+        p = op.plan(g)
+    except Exception as e:
+        return f'<p style="color:#fca5a5">Observing plan failed: {E(type(e).__name__)}. Open the full plan page.</p>'
+    if not p.get('ok'):
+        return f'<p style="color:#fca5a5">No observing plan: {E(p.get("why", ""))}</p>'
+    ws = op.best(p, 6)
+    if not ws:
+        return ('<p style="color:#fbbf24">No transit fully observable from any iTelescope site in the next '
+                f'{p["days"]} days (target ≥ 30°, dark sky, whole window).</p>')
+    rows = ''.join(
+        f'<tr><td style="color:#e8edf5"><b>{w["telescope"]}</b></td><td>{E(w["site"].split(",")[0])}</td>'
+        f'<td style="color:#e8edf5">{w["mid_utc"][:16]} ±{w["mid_err_min"]}m</td><td>{w["start_utc"][11:16]}→{w["end_utc"][11:16]}</td>'
+        f'<td>{E(w["filter"])} {w["exposure_s"]}s{" defocus" if w["defocus"] else ""}</td>'
+        f'<td style="color:{"#4ade80" if w["verdict"] == "detect" else "#fbbf24" if w["verdict"] == "marginal" else "#7dd3fc"}">'
+        f'<b>{E(w["verdict"])}</b> (SNR {w["expected_snr"]})</td></tr>' for w in ws)
+    nb = p['neighbours_at_risk']
+    return (f'<div style="margin-top:10px;color:#9ba8c8;font-size:13px"><b style="color:#00d4ff">Observe with iTelescope</b> · '
+            f'{len(p["windows"])} full windows in {p["days"]} days · {len(nb)} nearby star(s) bright enough to fake the dip'
+            f'{" · ⚠ " + str(len(p["unresolvable_neighbours"])) + " closer than 5″ (cannot be separated from the ground)" if p["unresolvable_neighbours"] else ""}'
+            f'<table style="font-size:12px;color:#9ba8c8;margin-top:6px">{rows}</table>'
+            '<div style="font-size:11px">detect = one transit shows the dip · marginal = combine several · '
+            'neighbour check = too shallow from the ground; the visit proves whether a nearby star is the source</div></div>')
+
+
 def hunter_card(g):
     st = g.get('star') or {}
     fig = f'<img src="{rd.RAW}{E(g["figure"])}" width="560" style="max-width:100%;border-radius:6px">' if g.get('figure') else ''
@@ -372,7 +408,10 @@ def hunter_card(g):
         <tr><td>Data</td><td style="color:#e8edf5">TESS sectors {', '.join(map(str, g.get('sectors') or []))} · {g.get('n_points')} points</td></tr>
         <tr><td>Vetting</td><td style="color:#e8edf5">odd/even {g['odd_even_sigma']}σ · secondary {g['secondary_sigma']}σ ·
             not yet done: {', '.join(g.get('checks_not_done', []))}</td></tr>
+        {deep_row(g)}
       </table>
+      {plan_block(g)}
+      {button(f'{SITE}/observe/{g["tic"]}/{g["period"]:.6f}', 'Full iTelescope plan ↗', '#00d4ff')}
       {button(f'{SITE}/submit/ctoi/{g["tic"]}/{g["period"]:.6f}', 'Submit CTOI to ExoFOP ↗', '#fbbf24')}
       {zenodo_button('hunter', g, rd.as_text(f'TIC {g["tic"]}: planet candidate', rd.ctoi_fields(g), rd.ctoi_checklist(), 'ctoi'))}
       {button(f'https://exofop.ipac.caltech.edu/tess/target.php?id={g["tic"]}', 'Check ExoFOP target ↗', '#9ba8c8')}

@@ -153,6 +153,12 @@ def hunter_publishable(s):
                 and (s.get('deep_vetting') or {}).get('passed') is True)
 
 
+def hunter_plannable(s):
+    """Candidates that passed deep vetting, plus known planets/TOIs that passed it (practice targets)."""
+    return bool(s and (s.get('deep_vetting') or {}).get('passed') is True and s.get('class') in (
+        'Independent Unverified Candidate', 'Confirmed Exoplanet', 'Published Candidate'))
+
+
 def find_hunter_signal(tic, period):
     sigs = load_json('data/hunter/signals.json') or []
     best = None

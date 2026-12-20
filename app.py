@@ -388,6 +388,86 @@ def _submit_page(kind, title, sub, fields, checklist, fname, img=None):
     return resp
 
 
+def _hms(ra, dec):
+    h = ra / 15
+    s = '-' if dec < 0 else '+'
+    d = abs(dec)
+    return (f'{int(h):02d}h {int(h * 60 % 60):02d}m {h * 3600 % 60:05.2f}s',
+            f'{s}{int(d):02d}° {int(d * 60 % 60):02d}′ {d * 3600 % 60:04.1f}″')
+
+
+@app.route('/observe/<tic>/<period>')
+def observe(tic, period):
+    import observe_plan as op
+    try:
+        s = rd.find_hunter_signal(tic, float(period))
+    except ValueError:
+        s = None
+    if not rd.hunter_plannable(s):
+        return Response('No BK-08 signal with that TIC and period has passed deep vetting', status=404)
+    p = op.plan(s, days=int(request.args.get('days', 45)))
+    if request.args.get('format') == 'json' or not p.get('ok'):
+        r = jsonify({'signal': {k: s.get(k) for k in ('tic', 'gaia_id', 'class', 'period', 'depth_ppm', 'duration_h',
+                                                     'radius_earth', 'insolation_earth', 'hz_priority')}, 'plan': p})
+        r.headers['Cache-Control'] = 'no-store'
+        return r
+    esc = _html.escape
+    T, E = p['target'], p['ephemeris']
+    ra_s, dec_s = _hms(T['ra_now'], T['dec_now'])
+    practice = s['class'] != 'Independent Unverified Candidate'
+    cls = {'detect': 'ok', 'marginal': 'mid', 'neighbour check': 'nb'}
+    rows = ''.join(
+        f'<tr class="{cls[w["verdict"]]}"><td><a href="{esc(w["telescope_page"])}" target="_blank" rel="noopener">{w["telescope"]}</a></td>'
+        f'<td>{esc(w["site"])}</td><td><b>{w["mid_utc"][:16]}</b> ± {w["mid_err_min"]} min</td>'
+        f'<td>{w["start_utc"][5:16]} → {w["end_utc"][11:16]} ({w["hours"]} h)</td>'
+        f'<td>{w["min_alt_deg"]}° (X ≤ {w["max_airmass"]})</td>'
+        f'<td>{w["moon_illum_pct"]}% · {w["moon_sep_deg"]}°{" ⚠" if w["moon_warning"] else ""}</td>'
+        f'<td>{esc(w["filter"])} · {w["exposure_s"]} s{" · defocus to ~" + str(w["fwhm_arcsec"]) + "″" if w["defocus"] else ""}</td>'
+        f'<td><b>{esc(w["verdict"])}</b> · SNR {w["expected_snr"]} ({w["precision_ppm"]} ppm)<br><small>{esc(w["verdict_text"])}</small></td>'
+        f'<td>{sum(n["cleared_in_one_visit"] for n in w["neighbours"])}/{len(w["neighbours"])}</td></tr>'
+        for w in p['windows'])
+    nbs = ''.join(
+        f'<tr><td>Gaia DR3 {n["gaia"]}</td><td>{n["sep_arcsec"]}″</td><td>{n["G"]}</td><td>+{n["dI_mag"]}</td>'
+        f'<td>{n["depth_needed_pct"]}%</td></tr>' for n in p['neighbours_at_risk'])
+    txt = (f'BK357 iTelescope plan · TIC {T["tic"]} ({s["class"]})\nRA {ra_s}  Dec {dec_s} (J2000, proper motion to today)\n'
+           f'P = {E["period_d"]} ± {E["period_err_d"]} d · T0 = BJD {E["t_ref_bjd"]} · duration {E["duration_h"]} h · depth {E["depth_ppm"]} ppm\n'
+           + '\n'.join(f'{w["telescope"]} {w["site"]}: mid {w["mid_utc"]} ±{w["mid_err_min"]} min, observe {w["start_utc"]} → '
+                       f'{w["end_utc"]}, {w["filter"]} {w["exposure_s"]} s{" defocused" if w["defocus"] else ""}, '
+                       f'{w["verdict"]} (SNR {w["expected_snr"]})' for w in op.best(p, 10)))
+    page = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Observe TIC {T['tic']} · BK357</title><style>
+body{{margin:0;background:#030712;color:#e8edf5;font:14px/1.5 system-ui,sans-serif}}main{{max-width:1200px;margin:auto;padding:24px}}
+h1{{font-size:22px;margin:0 0 4px}}.sub{{color:#9ba8c8}}.box{{border:1px solid #1e2d55;border-radius:10px;padding:14px;margin:14px 0;background:#07102a}}
+table{{width:100%;border-collapse:collapse;font-size:12.5px}}th,td{{border-bottom:1px solid #1e2d55;padding:6px;text-align:left;vertical-align:top}}
+th{{color:#9ba8c8;font-weight:600}}tr.ok td:nth-child(8){{color:#4ade80}}tr.mid td:nth-child(8){{color:#fbbf24}}tr.nb td:nth-child(8){{color:#7dd3fc}}
+a{{color:#00d4ff}}.warn{{color:#fbbf24}}button{{background:#0b1a3d;color:#e8edf5;border:1px solid #1e2d55;border-radius:6px;padding:6px 12px;cursor:pointer}}
+code{{color:#fbbf24}}small{{color:#9ba8c8}}</style></head><body><main>
+<h1>Observe TIC {T['tic']} with iTelescope</h1>
+<div class="sub">{esc(s['class'])}{' · practice target (known planet): use it to test the workflow before a real candidate' if practice else ' · passed BK-08 deep vetting'}
+{' · ★ habitable-zone priority' if s.get('hz_priority') else ''}</div>
+<div class="box"><b>Pointing (J2000, proper motion applied to today):</b> RA <code>{ra_s}</code> · Dec <code>{dec_s}</code> · I ≈ {T['I_mag']} · R ≈ {T['R_mag']} · TESS {T['tmag']}<br>
+<b>Ephemeris (all TESS sectors):</b> P = {E['period_d']} ± {E['period_err_d']} d · T₀ = BJD<sub>TDB</sub> {E['t_ref_bjd']} ± {E['t_ref_err_min']} min · duration {E['duration_h']} h · depth {E['depth_ppm']} ppm<br>
+{f'<span class="warn">Timing becomes too uncertain for planning after {p["timing_too_uncertain_from"]}.</span><br>' if p['timing_too_uncertain_from'] else ''}
+<button id="cp">Copy plan as text</button> <a href="?format=json">JSON (for the Grok assistants / scripts)</a></div>
+<div class="box"><b>{len(p['windows'])} fully observable windows in the next {p['days']} days</b>, best first.
+Each window = transit ± 3σ timing ± ≥ 1 h baseline, target ≥ 30°, Sun ≤ −12° throughout.
+<b>detect</b> = one transit shows the dip · <b>marginal</b> = combine several · <b>neighbour check</b> = too shallow to see on the target; the visit can still prove whether a nearby star is the eclipsing source.
+<table><tr><th>Tel.</th><th>Site</th><th>Mid-transit (UTC)</th><th>Observe (UTC)</th><th>Lowest alt.</th><th>Moon</th><th>Filter · exposure</th><th>Expected result</th><th>Neighbours cleared</th></tr>
+{rows or '<tr><td colspan="9">No fully observable transit from any iTelescope site in this period.</td></tr>'}</table></div>
+<div class="box"><b>Nearby stars that could fake the dip</b> (Gaia DR3 within 2.5′: depth each would need if it were the eclipsing source; ≤ 100% means possible)
+<table><tr><th>Star</th><th>Separation</th><th>G</th><th>ΔI</th><th>Eclipse needed</th></tr>{nbs or '<tr><td colspan="5">None bright enough: no nearby star can cause this dip.</td></tr>'}</table>
+{'<p class="warn">Closer than 5″ to the target: ' + ', '.join(n['gaia'] for n in p['unresolvable_neighbours']) + ' cannot be separated from the ground under normal seeing.</p>' if p['unresolvable_neighbours'] else ''}</div>
+<div class="box"><small>Precision model: Bessell (1998) zero points, scintillation Young (1967) × 1.5 (Osborn et al. 2015), seeing 2.5″, 300 ppm systematic floor per transit;
+magnitudes from Gaia DR3 (Riello et al. 2021). Telescope data from the official iTelescope pages (linked). iTelescope publishes no live status:
+check the telescope is online when booking. Timing errors doubled for safety (validated on GJ 357 b and LTT 1445 A b against published ephemerides).
+Times are UTC; the ephemeris is BJD<sub>TDB</sub> (≈ UTC + 69 s, negligible here).</small></div>
+<script>const TXT={json.dumps(txt)};document.getElementById('cp').onclick=e=>navigator.clipboard.writeText(TXT).then(()=>e.target.textContent='Copied ✓')</script>
+</main></body></html>"""
+    resp = Response(page, mimetype='text/html')
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
+
+
 @app.route('/submit/vsx/<tic>')
 def submit_vsx(tic):
     f = rd.find_tess(tic)

@@ -11,7 +11,7 @@
 "n_points": 61331,
 "noise_ppm": 581.9,
 "dist_pc": 9.44,
-"analysed_utc": "2026-12-20T06:43:24Z",
+"analysed_utc": "2026-12-20T07:20:39Z",
 "error": null,
 "known": [
 "GJ 357 b",
@@ -20,7 +20,7 @@
 "TOI-562.01"
 ],
 "archive_ok": true,
-"attempts": 2
+"attempts": 3
 },
 "Gaia DR3 5153091836072107136": {
 "tic": 98796344,
@@ -34,7 +34,7 @@
 "n_points": 53902,
 "noise_ppm": 1231.3,
 "dist_pc": 6.86,
-"analysed_utc": "2026-12-20T06:43:24Z",
+"analysed_utc": "2026-12-20T07:20:39Z",
 "error": null,
 "known": [
 "LTT 1445 A b",
@@ -42,7 +42,7 @@
 "TOI-455.01"
 ],
 "archive_ok": true,
-"attempts": 2
+"attempts": 3
 },
 "Gaia DR3 4472832130942575872": {
 "tic": 325554331,

@@ -30,7 +30,7 @@ EDGE_PAD_D = 3 / 24
 GAP_D = 0.2
 CADENCE_D = 2 / 1440
 LIMITS = {
-    'sap_snr_min': 4.0, 'sap_ratio_min': 0.5, 'leave_out_snr_min': 4.0, 'min_transits': 3,
+    'combined_snr_min': 7.1, 'sap_snr_min': 4.0, 'sap_ratio_min': 0.5, 'leave_out_snr_min': 4.0, 'min_transits': 3,
     'dur_over_p_max': 0.12, 'short_frac_of_t14': 0.25, 'centroid_sigma_max': 3.0,
     'bkg_jump_frac_max': 0.20, 'bkg_sigma': 3.0, 'wave_sigma': 3.0, 'wave_frac_of_depth': 0.3,
     'brighten_sigma': 3.0, 'brighten_frac_of_depth': 0.1,
@@ -235,6 +235,55 @@ def refine(t, f, P, t0, dur, search_baseline):
     return Pn, float(tmid), float(r.duration[i])
 
 
+def fit_ephemeris(t, f, P, t0, dur, D, sD, tr, beta):
+    """Linear ephemeris (P, T_ref) with 1σ errors from a profile-χ² grid of a trapezoid transit model on all
+    sectors. Point errors = robust out-of-transit scatter × red-noise β. T_ref is placed at the weighted mean
+    epoch so P and T_ref are nearly uncorrelated: T_n = T_ref + n P, σ_n² = σ_Tref² + n² σ_P²."""
+    ok = np.isfinite(f)
+    t, f = t[ok], f[ok]
+    dt = t - t0 - np.round((t - t0) / P) * P
+    sel = np.abs(dt) < 2.5 * dur
+    s = 1.4826 * np.median(np.abs(f[sel & (np.abs(dt) > dur)] - np.median(f[sel & (np.abs(dt) > dur)]))) * beta
+    t, y = t[sel], 1 - f[sel]
+    E = np.array([x['epoch'] for x in tr], float)
+    w = 1 / np.array([x['e'] for x in tr]) ** 2
+    e_ref = float(np.round(np.sum(w * E) / np.sum(w)))
+    t_ref = t0 + e_ref * P
+    k = math.sqrt(max(D, 1e-6))
+    tau = min(max(dur * k, 2 / 1440), dur / 2)
+    q1 = max(D / sD / math.sqrt(len(tr)), 0.5)                 # per-transit SNR
+    s1 = max(dur / q1 * math.sqrt(tau / (2 * dur)), 1 / 1440)   # Carter et al. 2008 timing error, one transit
+    st = s1 / math.sqrt(len(tr))
+    spread = float(np.sum((E - e_ref) ** 2))
+    sp = s1 / math.sqrt(spread) if spread > 0 else P * 1e-3
+
+    def chi2(Pg, Tg):
+        out = np.empty((len(Pg), len(Tg)))
+        for i, p in enumerate(Pg):
+            for j, tc in enumerate(Tg):
+                d = t - tc - np.round((t - tc) / p) * p
+                m = np.clip((dur / 2 - np.abs(d)) / tau, 0, 1)
+                mm = np.dot(m, m)
+                a = np.dot(y, m) / mm if mm > 0 else 0
+                out[i, j] = np.sum((y - a * m) ** 2) / s ** 2
+        return out
+
+    for _ in range(3):
+        Pg = P + np.linspace(-6, 6, 31) * sp
+        Tg = t_ref + np.linspace(-6, 6, 31) * st
+        C = chi2(Pg, Tg)
+        i, j = np.unravel_index(np.argmin(C), C.shape)
+        P, t_ref = float(Pg[i]), float(Tg[j])
+        if 3 <= i <= 27 and 3 <= j <= 27:
+            break
+        sp, st = sp * 2, st * 2                                  # minimum near the grid edge: widen, recentre
+    prof_p, prof_t = C.min(axis=1) - C.min(), C.min(axis=0) - C.min()
+    hw = lambda g, pr: max((g[pr <= 1].max() - g[pr <= 1].min()) / 2, (g[1] - g[0]) / 2)
+    return {'period': round(P, 7), 'period_err': float(f'{hw(Pg, prof_p):.2g}'),
+            't_ref_btjd': round(t_ref, 5), 't_ref_err_min': round(hw(Tg, prof_t) * 1440, 2), 'epoch_ref': int(e_ref),
+            'method': 'profile chi² of a trapezoid on all sectors (errors include red-noise β)'}
+
+
 # ── the gate ─────────────────────────────────────────────────────────────────────
 
 def run(sectors, sig, star, search_baseline):
@@ -272,6 +321,9 @@ def run(sectors, sig, star, search_baseline):
     rep['n_transits_measured'] = len(tr)
     rep['transits'] = [{'epoch': x['epoch'], 'tmid_btjd': x['tmid_btjd'], 'depth_ppm': round(x['d'] * 1e6, 1),
                         'err_ppm': round(x['e'] * 1e6, 1), 'n_in': x['n_in']} for x in tr]
+    if rep['pdc_snr'] is None or rep['pdc_snr'] < L['combined_snr_min']:
+        rep['fail'].append(f'all-sector PDCSAP significance {rep["pdc_snr"]}σ is below the {L["combined_snr_min"]}σ '
+                           'TESS/Kepler pipeline threshold')
     if len(tr) < L['min_transits']:
         rep['fail'].append(f'only {len(tr)} transit(s) covered by clean data in {len(sectors)} sector(s): '
                            f'need ≥ {L["min_transits"]}')
@@ -285,6 +337,15 @@ def run(sectors, sig, star, search_baseline):
                 rep['fail'].append(f'dropping the {k} deepest transit(s) leaves {snr_k:.1f}σ combined '
                                    f'(< {L["leave_out_snr_min"]:g}σ): the signal rests on 1–2 events')
                 break
+
+    # ephemeris with honest errors, for planning ground-based follow-up
+    if len(tr) >= 2 and D > 0:
+        try:
+            rep['ephemeris'].update(fit_ephemeris(t, pdc, P, t0, dur, D, sD, tr, beta))
+        except Exception as ex:
+            rep['incomplete'].append(f'ephemeris uncertainty fit failed ({type(ex).__name__})')
+    else:
+        rep['incomplete'].append('too few transits to fit the ephemeris uncertainty')
 
     # 2. raw SAP agreement
     sap = None

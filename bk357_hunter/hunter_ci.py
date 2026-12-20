@@ -129,6 +129,37 @@ def figure(t_raw, f_raw, t, f, sig, path, title):
     fig.savefig(path, facecolor=fig.get_facecolor()); plt.close(fig)
 
 
+GAIA_TAP = 'https://gea.esac.esa.int/tap-server/tap/sync'
+
+
+def gaia_field(gaia_id, ra, dec, radius_arcmin=2.5):
+    """Gaia DR3 stars within 2.5′ (the radius TESS follow-up uses for nearby-eclipsing-binary checks).
+    Returns the target's photometry and every neighbour, with positions at epoch 2016.0."""
+    import requests
+    q = ('SELECT source_id, ra, dec, pmra, pmdec, phot_g_mean_mag, bp_rp FROM gaiadr3.gaia_source WHERE '
+         f"1 = CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', {ra}, {dec}, {radius_arcmin / 60}))")
+    r = retry(lambda: requests.get(GAIA_TAP, params={'REQUEST': 'doQuery', 'LANG': 'ADQL', 'FORMAT': 'json',
+                                                       'QUERY': q}, timeout=90), tries=3, wait=10)
+    r.raise_for_status()
+    js = r.json()
+    cols = [c['name'] for c in js['metadata']]
+    rows = [dict(zip(cols, x)) for x in js['data']]
+    sid = gaia_id.split()[-1]
+    tgt = next((x for x in rows if str(x['source_id']) == sid), None)
+    if not tgt:
+        raise ValueError('target not found in Gaia DR3 cone')
+    nb = []
+    for x in rows:
+        if str(x['source_id']) == sid or x['phot_g_mean_mag'] is None:
+            continue
+        nb.append({'gaia': str(x['source_id']), 'ra': x['ra'], 'dec': x['dec'], 'pmra': x['pmra'], 'pmdec': x['pmdec'],
+                   'G': round(x['phot_g_mean_mag'], 3), 'bp_rp': round(x['bp_rp'], 3) if x['bp_rp'] is not None else None})
+    return {'source': 'Gaia DR3 (ESA archive TAP)', 'radius_arcmin': radius_arcmin, 'epoch': 2016.0,
+            'target': {'gaia': sid, 'ra': tgt['ra'], 'dec': tgt['dec'], 'pmra': tgt['pmra'], 'pmdec': tgt['pmdec'],
+                       'G': round(tgt['phot_g_mean_mag'], 3), 'bp_rp': round(tgt['bp_rp'], 3) if tgt['bp_rp'] is not None else None},
+            'neighbours': nb}
+
+
 TESS_ORBIT_D = 13.7
 
 
@@ -294,6 +325,13 @@ def analyse(tg, max_sectors=4, pmin=0.5, pmax=25.0):
                 except Exception as ex:
                     rep = {'passed': False, 'fail': [], 'incomplete': [f'deep vetting crashed: {type(ex).__name__}: {str(ex)[:200]}']}
                 sig['deep_vetting'] = rep
+                if rep.get('passed'):
+                    try:
+                        if 'field' not in rec:
+                            rec['field'] = gaia_field(tg['id'], tg['ra'], tg['dec'])
+                        sig['field'] = rec['field']
+                    except Exception as ex:
+                        sig['field'] = {'error': f'{type(ex).__name__}: {str(ex)[:150]}'}
                 if sig['class'] in CANDIDATE_CLASSES:
                     if rep['fail']:
                         sig['fp_reasons'] = sig.get('fp_reasons', []) + rep['fail']
@@ -395,6 +433,7 @@ def main():
                 'fp_reasons': s.get('fp_reasons', []), 't14_max_h': s.get('t14_max_h'),
                 'out_of_transit_amp_ppm': s.get('out_of_transit_amp_ppm'),
                 'hz_priority': s.get('hz_priority', False), 'deep_vetting': s.get('deep_vetting'),
+                'field': s.get('field'),
                 'sectors_available': r.get('sectors_available'),
                 'checks_not_done': ['difference-image centroid (only flux-weighted centroids tested)', 'SIMBAD',
                                     'ground-based follow-up'],
