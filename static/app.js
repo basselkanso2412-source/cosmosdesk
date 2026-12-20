@@ -3392,14 +3392,15 @@ async function initHunter() {
 function renderHuntGrid() {
   const order = k => HUNT_CLASSES.indexOf(k);
   const list = hunt.sigs.filter(x => hunt.filter === 'all' || x.class === hunt.filter)
-    .sort((a, b) => order(a.class) - order(b.class) || b.sde - a.sde);
+    .sort((a, b) => order(a.class) - order(b.class) || (b.hz_priority ? 1 : 0) - (a.hz_priority ? 1 : 0) || b.sde - a.sde);
   document.getElementById('hunt-grid').innerHTML = list.length ? list.map(huntCard).join('')
     : '<div class="exo-empty">No signals yet in this class. The hunter keeps searching every 4 hours.</div>';
 }
 
 function huntCard(g) {
   const st = g.star || {}, m = g.match || {};
-  const iuc = g.class === 'Independent Unverified Candidate';
+  const dv = g.deep_vetting;
+  const iuc = g.class === 'Independent Unverified Candidate' && !!(dv && dv.passed === true);
   const btjd = r => r ? `${new Date((r + 2457000 - 2440587.5) * 864e5).toISOString().slice(0, 10)}` : '?';
   const dr = g.date_range_btjd || [];
   return `
@@ -3407,6 +3408,7 @@ function huntCard(g) {
       ${g.figure ? `<a href="${HUNT_RAW + g.figure}" target="_blank" rel="noopener"><img src="${HUNT_RAW + g.figure}" alt="Raw, detrended and phase-folded TESS light curve of TIC ${g.tic}" loading="lazy"></a>` : ''}
       <div class="hunt-body">
         <div class="hunt-cls">${escHtml(g.class)}${g.requires_followup ? ' · Requires Follow-up' : ''}</div>
+        ${g.hz_priority && g.class !== 'False Positive' ? '<div class="hunt-hz">★ Top priority: habitable-zone starlight (0.25–2 S⊕) and ≤ 2.5 R⊕</div>' : ''}
         <div class="sky-oid">TIC ${g.tic}</div>
         <div class="sky-hunt">${escHtml(g.gaia_id || '')} · ${g.dist_pc} pc (${(g.dist_pc * 3.2616).toFixed(1)} ly)</div>
         <table class="exo-table hunt-table">
@@ -3420,6 +3422,7 @@ function huntCard(g) {
           ${g.fp_reasons?.length ? `<tr><th>Why rejected</th><td class="hunt-why">${g.fp_reasons.map(escHtml).join('<br>')}</td></tr>` : ''}
           ${g.t14_max_h != null ? `<tr><th>Physics check</th><td>longest possible transit for this star ${g.t14_max_h} h · observed ${g.duration_h} h</td></tr>` : ''}
           ${g.out_of_transit_amp_ppm != null ? `<tr><th>Shape check</th><td>out-of-dip variation ±${Math.round(g.out_of_transit_amp_ppm)} ppm (vs ${Math.round(g.depth_ppm)} ppm depth)</td></tr>` : ''}
+          ${dv ? huntDeepRow(dv) : ''}
           <tr><th>Not yet done</th><td>${(g.checks_not_done || []).map(escHtml).join(', ')}</td></tr>
           <tr><th>Catalogues</th><td>${escHtml(m.status || '')}${m.name ? ' · ' + escHtml(m.name) + ' (P ' + m.catalog_period + ' d)' : ''}</td></tr>
           <tr><th>Analysis</th><td>${escHtml(g.version || '')} · ${escHtml(g.analysed_utc || '')}</td></tr>
@@ -3434,9 +3437,25 @@ function huntCard(g) {
     </article>`;
 }
 
+function huntDeepRow(d) {
+  const f = (v, s = '') => v == null ? '?' : v + s;
+  const verdict = d.passed ? '<b class="ok">passed</b>' : d.fail?.length ? '<b class="hunt-why">failed</b>' : '<b>incomplete</b>';
+  const e = d.ephemeris || {};
+  return `<tr><th>Deep vetting</th><td>${verdict} on ${(d.sectors || []).length} sectors
+      (${f(d.cadences_kept)} of ${f(d.cadences_raw)} cadences after QUALITY ≠ 0 and ±3 h edge/gap mask)<br>
+      ${f(d.n_transits_measured)} transits measured one by one · PDCSAP ${f(d.pdc_depth_ppm)} ppm (${f(d.pdc_snr)}σ) ·
+      without 2 deepest ${f(d.snr_without_2_deepest ?? d.snr_without_1_deepest, 'σ')}<br>
+      raw SAP ${f(d.sap_depth_ppm)} ppm (${f(d.sap_snr)}σ, ratio ${f(d.sap_pdc_ratio)}) ·
+      centroid ${f(d.centroid_cx_sigma, 'σ')} / ${f(d.centroid_cy_sigma, 'σ')} · background ${d.bkg_change_frac != null ? (d.bkg_change_frac * 100).toFixed(1) + ' %' : '?'}<br>
+      dur/P ${f(d.dur_over_period)} · T14 central ${f(d.t14_central_h, ' h')} · phase-0.5 ${f(d.phase_half_sigma, 'σ')}
+      ${e.period ? ` · all-sector P ${e.period} d` : ''}
+      ${d.incomplete?.length ? `<br><span class="exo-warn">Not tested: ${d.incomplete.map(escHtml).join('; ')}</span>` : ''}
+      ${d.figure ? `<br><a class="exo-link" href="${HUNT_RAW + d.figure}" target="_blank" rel="noopener">Vetting figure ↗</a>` : ''}</td></tr>`;
+}
+
 function huntCsv() {
   const cols = ['tic', 'gaia_id', 'class', 'ra', 'dec', 'dist_pc', 'period', 'epoch_bjd', 'depth_ppm', 'depth_err_ppm', 'duration_h',
-                'sde', 'snr', 'n_transits', 'odd_even_sigma', 'secondary_sigma', 'radius_earth', 'insolation_earth', 'sectors', 'analysed_utc', 'version'];
+                'sde', 'snr', 'n_transits', 'odd_even_sigma', 'secondary_sigma', 'radius_earth', 'insolation_earth', 'hz_priority', 'sectors', 'analysed_utc', 'version'];
   const q = v => `"${String(Array.isArray(v) ? v.join(' ') : v ?? '').replace(/"/g, '""')}"`;
   const csv = [cols.join(',')].concat(hunt.sigs.map(g => cols.map(c => q(g[c])).join(','))).join('\n');
   const a = document.createElement('a');

@@ -146,6 +146,13 @@ def ctoi_checklist():
             'Check the period is not half/double the true one.']
 
 
+def hunter_publishable(s):
+    """Only a candidate that passed the full deep vetting (hunter ≥ 1.2, all sectors) may be e-mailed,
+    drafted for CTOI or recorded on Zenodo."""
+    return bool(s and s.get('class') == 'Independent Unverified Candidate'
+                and (s.get('deep_vetting') or {}).get('passed') is True)
+
+
 def find_hunter_signal(tic, period):
     sigs = load_json('data/hunter/signals.json') or []
     best = None

@@ -8,10 +8,10 @@
 89,
 99
 ],
-"n_points": 64036,
-"noise_ppm": 583.9,
+"n_points": 61331,
+"noise_ppm": 581.9,
 "dist_pc": 9.44,
-"analysed_utc": "2026-12-19T20:01:27Z",
+"analysed_utc": "2026-12-20T06:43:24Z",
 "error": null,
 "known": [
 "GJ 357 b",
@@ -20,7 +20,7 @@
 "TOI-562.01"
 ],
 "archive_ok": true,
-"attempts": 1
+"attempts": 2
 },
 "Gaia DR3 5153091836072107136": {
 "tic": 98796344,
@@ -31,10 +31,10 @@
 108,
 109
 ],
-"n_points": 56739,
-"noise_ppm": 1225.7,
+"n_points": 53902,
+"noise_ppm": 1231.3,
 "dist_pc": 6.86,
-"analysed_utc": "2026-12-19T20:01:27Z",
+"analysed_utc": "2026-12-20T06:43:24Z",
 "error": null,
 "known": [
 "LTT 1445 A b",
@@ -42,7 +42,7 @@
 "TOI-455.01"
 ],
 "archive_ok": true,
-"attempts": 1
+"attempts": 2
 },
 "Gaia DR3 4472832130942575872": {
 "tic": 325554331,
@@ -764,14 +764,14 @@
 45,
 46
 ],
-"n_points": 47098,
-"noise_ppm": 3418.0,
+"n_points": 45853,
+"noise_ppm": 3407.6,
 "dist_pc": 5.15,
-"analysed_utc": "2026-12-19T21:14:16Z",
+"analysed_utc": "2026-12-20T06:39:38Z",
 "error": null,
 "known": [],
 "archive_ok": true,
-"attempts": 1
+"attempts": 2
 },
 "Gaia DR3 5985290231327158144": {
 "tic": 190138951,
@@ -1387,16 +1387,16 @@
 72,
 89
 ],
-"n_points": 65729,
-"noise_ppm": 330.5,
+"n_points": 63212,
+"noise_ppm": 329.3,
 "dist_pc": 7.04,
-"analysed_utc": "2026-12-19T23:44:26Z",
+"analysed_utc": "2026-12-20T06:39:38Z",
 "error": null,
 "known": [
 "GJ 393 b"
 ],
 "archive_ok": true,
-"attempts": 1
+"attempts": 2
 },
 "Gaia DR3 2640434056928150400": {
 "tic": 313884966,

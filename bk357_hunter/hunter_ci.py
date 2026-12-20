@@ -11,6 +11,9 @@ list of the ~3,000 nearest red dwarfs (nearest first), and for each one:
   5. vets each signal: SDE ≥ 9, ≥ 3 transits, odd/even depth test, secondary-eclipse test, depth ≤ 5 %
   6. estimates planet radius (√depth × R★) and stellar flux from the TIC stellar parameters
   7. ONLY THEN cross-matches the NASA Exoplanet Archive (confirmed planets) and the TOI list
+  8. (1.2) deep vetting on ALL 2-min SPOC sectors before anything is called a candidate (deep_vet.py):
+     quality/edge mask, raw-SAP agreement, per-transit leave-2-out, duration/starspot/spike tests,
+     centroid and background veto, habitable-zone ranking
 
 Classes (never "discovery"):
   Confirmed Exoplanet            — matches a confirmed planet (pipeline validation)
@@ -46,7 +49,8 @@ sys.path.insert(0, HERE)
 DATA = os.path.join(ROOT, 'data', 'hunter')
 FIGS = os.path.join(ROOT, 'static', 'hunter')
 GAIA = os.path.join(HERE, 'gaia_mdwarfs_30pc.csv')
-VERSION = 'BK-08 hunter 1.1'
+VERSION = 'BK-08 hunter 1.2'
+CANDIDATE_CLASSES = ('Independent Unverified Candidate', 'Requires Follow-up')
 R_EARTH_PER_SUN = 109.076
 
 
@@ -185,6 +189,7 @@ def analyse(tg, max_sectors=4, pmin=0.5, pmax=25.0):
     import astropy.units as u
     from astropy.coordinates import SkyCoord
     from hunt import bls_search, vet, archive_lookup, match
+    import deep_vet as dv
 
     rec = {'id': tg['id'], 'ra': tg['ra'], 'dec': tg['dec'], 'dist_pc': tg['dist_pc'], 'signals': [],
            'analysed_utc': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'version': VERSION}
@@ -198,12 +203,21 @@ def analyse(tg, max_sectors=4, pmin=0.5, pmax=25.0):
         closest = sr.table[np.argmin(sr.table['distance'])]['target_name']
         sr = sr[sr.table['target_name'] == closest]
         rec['tic'] = int(closest)
+        sr_all = sr
+        rec['sectors_available'] = len(sr_all)
         sr = sr[-max_sectors:]
-        lcs = retry(lambda: sr.download_all(quality_bitmask='default'))
+        # quality_bitmask='none' + our own mask: drop EVERY non-zero QUALITY flag and ±3 h around sector
+        # edges and downlink gaps (> 0.2 d), where scattered light and thermal settling fake dips
+        lcs = retry(lambda: sr.download_all(quality_bitmask='none'))
         rec['sectors'] = sorted(int(x.meta.get('SECTOR')) for x in lcs)
         rec['obs_ids'] = [str(x) for x in sr.table['obsid']] if 'obsid' in sr.table.colnames else []
         rec['star'] = stellar(lcs[0].meta)
-        lc = lcs.stitch().remove_nans().remove_outliers(sigma_upper=4, sigma_lower=1e9)
+        cleaned = [dv.clean_lc(x)[0] for x in lcs]
+        cleaned = [x for x in cleaned if len(x) > 500]
+        if not cleaned:
+            rec['status'] = 'too few good points'
+            return rec
+        lc = lk.LightCurveCollection(cleaned).stitch().remove_nans().remove_outliers(sigma_upper=4, sigma_lower=1e9)
         t_raw, f_raw = lc.time.value, lc.normalize().flux.value
         rec['date_range_btjd'] = [round(float(t_raw.min()), 3), round(float(t_raw.max()), 3)]
         flat = lc.flatten(window_length=721, polyorder=2, break_tolerance=10)
@@ -252,9 +266,41 @@ def analyse(tg, max_sectors=4, pmin=0.5, pmax=25.0):
                         why = f'the same period (or a multiple) recurs after masking ({x["period"]:.4f} / {y["period"]:.4f} d): periodic variability'
                         if why not in z['fp_reasons']:
                             z['fp_reasons'].append(why)
+        all_sectors = None
+        search_baseline = float(t.max() - t.min())
         for sig in sg:
             sig['class'] = classify(sig, rec['archive_ok'], rec['star'])
-            if sig['class'] in ('Independent Unverified Candidate', 'Requires Follow-up'):
+            sig['hz_priority'] = dv.hz_priority(sig.get('radius_earth'), sig.get('insolation_earth'))
+            # 5. deep vetting on every available sector. Candidates must pass it; known planets and TOIs
+            #    get it too, as a running check that it does not reject real planets.
+            if sig['class'] and sig['class'] != 'False Positive':
+                try:
+                    if all_sectors is None:
+                        rest = sr_all[:-max_sectors] if len(sr_all) > max_sectors else None
+                        more = list(retry(lambda: rest.download_all(quality_bitmask='none')) or []) if rest is not None else []
+                        all_sectors = [s for s in (dv.sector_arrays(x) for x in list(lcs) + more) if len(s['t']) > 500]
+                    rep = dv.run(all_sectors, sig, rec['star'], search_baseline)
+                    flat = rep.pop('_flat')
+                    vfig = f'TIC{rec["tic"]}_s{sig["iteration"]}_vet.png'
+                    try:
+                        dv.figure(flat, rep, os.path.join(FIGS, vfig),
+                                  f'TIC {rec["tic"]} · deep vetting on {len(all_sectors)} sectors · signal {sig["iteration"]}')
+                        rep['figure'] = f'/static/hunter/{vfig}'
+                    except Exception as ex:
+                        rep['figure_error'] = f'{type(ex).__name__}: {str(ex)[:120]}'
+                    if len(rep['transits']) > 200:
+                        rep['transits_note'] = f'{len(rep["transits"])} transits measured; first 200 listed'
+                        rep['transits'] = rep['transits'][:200]
+                except Exception as ex:
+                    rep = {'passed': False, 'fail': [], 'incomplete': [f'deep vetting crashed: {type(ex).__name__}: {str(ex)[:200]}']}
+                sig['deep_vetting'] = rep
+                if sig['class'] in CANDIDATE_CLASSES:
+                    if rep['fail']:
+                        sig['fp_reasons'] = sig.get('fp_reasons', []) + rep['fail']
+                        sig['class'] = 'False Positive'
+                    elif not rep['passed']:
+                        sig['class'] = 'Requires Follow-up'
+            if sig['class'] in CANDIDATE_CLASSES:
                 sig['requires_followup'] = True
             if sig['class']:
                 fig = f'TIC{rec["tic"]}_s{sig["iteration"]}.png'
@@ -276,6 +322,9 @@ def main():
     ap.add_argument('--n', type=int, default=40)
     ap.add_argument('--workers', type=int, default=4)
     ap.add_argument('--only', help='comma-separated Gaia DR3 ids (testing)')
+    ap.add_argument('--revet', action='store_true',
+                    help='re-analyse every star that currently holds a candidate made by an older version')
+    ap.add_argument('--dry-run', action='store_true', help='print results, write nothing (validation)')
     a = ap.parse_args()
     os.makedirs(DATA, exist_ok=True); os.makedirs(FIGS, exist_ok=True)
     proc_path = os.path.join(DATA, 'processed.json')
@@ -286,8 +335,10 @@ def main():
     runs = json.load(open(run_path)) if os.path.exists(run_path) else []
 
     all_t = targets()
-    if a.only:
-        want = {'Gaia DR3 ' + x.strip() for x in a.only.split(',')}
+    if a.only or a.revet:
+        want = {'Gaia DR3 ' + x.strip() for x in a.only.split(',')} if a.only else set()
+        if a.revet:
+            want |= {s['gaia_id'] for s in signals if s['class'] in CANDIDATE_CLASSES and s.get('version') != VERSION}
         todo = [t for t in all_t if t['id'] in want]
     else:
         # skip done stars; retry errors (network) but not more than 3 times
@@ -302,12 +353,26 @@ def main():
         for i, fu in enumerate(as_completed(futs), 1):
             r = fu.result()
             results.append(r)
-            tops = [f"{s['class']} P={s['period']:.4f}d SDE={s['sde']:.1f}" for s in r['signals'] if s.get('class')]
+            tops = [f"{s['class']} P={s['period']:.4f}d SDE={s['sde']:.1f}"
+                    + (f" deep={'PASS' if s['deep_vetting'].get('passed') else 'FAIL'}" if s.get('deep_vetting') else '')
+                    + (' HZ-PRIORITY' if s.get('hz_priority') else '') for s in r['signals'] if s.get('class')]
             print(f"[{i}/{len(todo)}] {r['id']} TIC {r.get('tic', '?')} {r['status']} {r.get('sectors', '')} "
                   f"{r.get('error', '')} {tops}", flush=True)
+            if a.dry_run:
+                for s in r['signals']:
+                    print(f"    signal {s['iteration']}: P={s['period']:.4f} SDE={s['sde']:.2f} SNR={s['snr']:.1f} "
+                          f"depth={s['depth'] * 1e6:.0f}ppm dur={s['duration'] * 24:.2f}h n={s['n_transits']} "
+                          f"class={s.get('class')} flags={s['vetting_flags']} fp={s.get('fp_reasons')}", flush=True)
+                    if s.get('deep_vetting'):
+                        d = {k: v for k, v in s['deep_vetting'].items() if k not in ('transits', 'limits')}
+                        print('   ', json.dumps(d, default=float, ensure_ascii=False), flush=True)
+    if a.dry_run:
+        return
 
     for r in results:
         prev = processed.get(r['id'], {})
+        if r['status'] == 'searched':          # a fresh analysis replaces everything older for this star
+            signals = [x for x in signals if x['gaia_id'] != r['id']]
         processed[r['id']] = {k: r.get(k) for k in ('tic', 'status', 'sectors', 'n_points', 'noise_ppm', 'dist_pc',
                                                      'analysed_utc', 'error', 'known', 'archive_ok')}
         processed[r['id']]['attempts'] = prev.get('attempts', 0) + 1
@@ -329,7 +394,10 @@ def main():
                 'match': s['match'], 'figure': s.get('figure'),
                 'fp_reasons': s.get('fp_reasons', []), 't14_max_h': s.get('t14_max_h'),
                 'out_of_transit_amp_ppm': s.get('out_of_transit_amp_ppm'),
-                'checks_not_done': ['pixel-level centroid / difference-image check', 'SIMBAD', 'ground-based follow-up'],
+                'hz_priority': s.get('hz_priority', False), 'deep_vetting': s.get('deep_vetting'),
+                'sectors_available': r.get('sectors_available'),
+                'checks_not_done': ['difference-image centroid (only flux-weighted centroids tested)', 'SIMBAD',
+                                    'ground-based follow-up'],
                 'analysed_utc': r['analysed_utc'], 'version': r['version'],
             })
     runs.append({'started_utc': started, 'finished_utc': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
@@ -344,12 +412,13 @@ def main():
     counts = {}
     for s in signals:
         counts[s['class']] = counts.get(s['class'], 0) + 1
+    hz_top = sum(1 for s in signals if s.get('hz_priority') and s['class'] in CANDIDATE_CLASSES)
     summary = {'updated_utc': runs[-1]['finished_utc'], 'version': VERSION, 'targets_total': len(all_t),
                'stars_processed': len(processed),
                'stars_searched': sum(1 for p in processed.values() if p['status'] == 'searched'),
                'stars_no_data': sum(1 for p in processed.values() if (p['status'] or '').startswith('no ')),
                'stars_error': sum(1 for p in processed.values() if p['status'] == 'error'),
-               'signals_by_class': counts, 'last_run': runs[-1]}
+               'signals_by_class': counts, 'hz_priority_candidates': hz_top, 'last_run': runs[-1]}
     json.dump(summary, open(os.path.join(DATA, 'summary.json'), 'w'), indent=1)
     print(json.dumps(summary, indent=1))
 

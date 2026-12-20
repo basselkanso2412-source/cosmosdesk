@@ -404,8 +404,9 @@ def submit_ctoi(tic, period):
         s = rd.find_hunter_signal(tic, float(period))
     except ValueError:
         s = None
-    if not s or s.get('class') != 'Independent Unverified Candidate':
-        return Response('No BK-08 Independent Unverified Candidate with that TIC and period', status=404)
+    if not rd.hunter_publishable(s):
+        return Response('No BK-08 Independent Unverified Candidate that passed deep vetting with that TIC and period',
+                        status=404)
     return _submit_page('ctoi', f'TIC {s["tic"]}: planet candidate (P = {s["period"]:.4f} d)',
                         f'Independent Unverified Candidate from the BK-08 Discovery Hunter · '
                         f'{s.get("radius_earth") or "?"} R⊕ · {s.get("dist_pc")} pc away',
@@ -439,7 +440,7 @@ def submit_zenodo(kind, tic, period):
             x = rd.find_hunter_signal(tic, float(period))
         except ValueError:
             x = None
-        if x and x.get('class') != 'Independent Unverified Candidate':
+        if not rd.hunter_publishable(x):
             x = None
     if not x:
         return Response('No BK357 find with that ID', status=404)

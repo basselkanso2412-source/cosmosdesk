@@ -3010,4 +3010,5 @@ a.sky-track-btn { text-decoration: none; }
 .obs-item:hover { outline: 1px solid var(--obs); }
 .obs-note { font-size: 11px; color: var(--tx3); }
 .hunt-why { color: #fca5a5; }
+.hunt-hz { margin-top: 4px; font: 700 11px var(--mono); color: #4ade80; }
 .hunt-card.rfu { border-color: rgba(125,211,252,.5); } .hunt-card.rfu .hunt-cls { color: #7dd3fc; }

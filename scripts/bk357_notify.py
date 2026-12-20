@@ -348,7 +348,7 @@ def hunter_items(state):
     sigs = json.load(open(path, encoding='utf-8'))
     out = []
     for g in sigs:
-        if g.get('class') != 'Independent Unverified Candidate':
+        if not rd.hunter_publishable(g):
             continue
         key = f'hunter:{g["tic"]}:{g["period"]:.4f}'
         if key not in state:
