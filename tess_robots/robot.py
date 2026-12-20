@@ -35,6 +35,8 @@ CATS = {'Gaia DR3 EB': 'I/358/veb', 'TESS EB catalogue': 'J/ApJS/258/16/tess-ebs
         'ASAS-SN': 'II/366/catv2021', 'ATLAS': 'J/AJ/156/241/table4', 'GCVS': 'B/gcvs/gcvs_cat'}
 S = requests.Session()
 S.headers['User-Agent'] = 'BK357-TESS-robots (CosmosDesk)'
+# VizieR (CfA mirror) answers any custom User-Agent with "Too many requests", so it gets a plain session.
+V = requests.Session()
 
 
 def log(*a):
@@ -42,9 +44,10 @@ def log(*a):
 
 
 def get(url, tries=3, **kw):
+    t = kw.pop('timeout', 90)
     for i in range(tries):
         try:
-            r = S.get(url, timeout=kw.pop('timeout', 90), **kw)
+            r = S.get(url, timeout=t, **kw)
             r.raise_for_status()
             return r
         except Exception as e:
@@ -152,17 +155,27 @@ def find_eclipses(tic, info, url, sector):
 
 # ── 3. Catalogue check ──────────────────────────────────────────────────────
 
+VIZIER_STATE = {'fails': 0}
+CATALOGUE_BUDGET_S = 45 * 60          # the whole catalogue stage stops trying after this; the rest is "unchecked"
+CATALOGUE_T0 = [None]
+
+
 def vizier_count(query):
     """Rows VizieR returns for a query, or 'ERR'. A refusal (e.g. 'Too many requests') has no #RESOURCE header
-    and must never be read as zero matches."""
-    for i in range(5):
+    and must never be read as zero matches. Fails fast: after 3 dead queries in a row, or once the catalogue
+    budget is spent, every later query is 'ERR' (= unchecked) instead of hanging the run."""
+    if VIZIER_STATE['fails'] >= 3 or (CATALOGUE_T0[0] and time.time() - CATALOGUE_T0[0] > CATALOGUE_BUDGET_S):
+        return 'ERR'
+    for i in range(3):
         try:
-            txt = S.get(f'{VIZIER}?{query}', timeout=90).text
+            txt = V.get(f'{VIZIER}?{query}', timeout=(10, 30)).text
             if '#RESOURCE' in txt or '#Table' in txt:
+                VIZIER_STATE['fails'] = 0
                 return sum(1 for l in txt.splitlines() if l.strip() and l.strip()[0].isdigit() and '\t' in l)
         except Exception:
             pass
-        time.sleep(15 * (i + 1))
+        time.sleep(10 * (i + 1))
+    VIZIER_STATE['fails'] += 1
     return 'ERR'
 
 
@@ -170,7 +183,8 @@ def catalogue_check(c):
     ra, de = c['ra'], c['dec']
     res = {}
     try:
-        j = get(f'https://vsx.aavso.org/index.php?view=api.list&ra={ra}&dec={de}&radius=0.0083&format=json').json()
+        j = get(f'https://vsx.aavso.org/index.php?view=api.list&ra={ra}&dec={de}&radius=0.0083&format=json',
+                tries=2, timeout=(10, 30)).json()
         o = (j.get('VSXObjects') or {})
         o = o.get('VSXObject', []) if isinstance(o, dict) else []
         res['VSX'] = len(o)
@@ -186,7 +200,7 @@ def catalogue_check(c):
     # Kostov 2025 ML list holds IDs only (no period, not vetted): recorded, but it does not make a star "known".
     c['kostov_ml_list'] = vizier_count(f'-source=J/ApJS/279/50/table2&-c={urllib.parse.quote(pos)}&-c.rs=10')
     try:
-        toi = get(f"https://exofop.ipac.caltech.edu/tess/target.php?id={c['tic']}&json").json()
+        toi = get(f"https://exofop.ipac.caltech.edu/tess/target.php?id={c['tic']}&json", tries=2, timeout=(10, 30)).json()
         res['TOI'] = len(toi.get('tois') or []) + len(toi.get('ctois') or [])
     except Exception:
         res['TOI'] = 'ERR'
@@ -304,7 +318,11 @@ def run(sector, max_stars):
                 log(f'  light curves searched: {n + 1}/{len(futs)}, eclipse hits {len(hits)}')
     hits = [h for h in hits if h['tic'] not in known]
     log(f'  {len(hits)} new eclipse hits; checking catalogues')
-    hits = [catalogue_check(h) for h in hits]          # one at a time: VizieR rate-limits parallel queries
+    CATALOGUE_T0[0] = time.time()
+    for h in hits:                                     # one at a time: VizieR rate-limits parallel queries
+        catalogue_check(h)
+        log(f"  TIC {h['tic']}: P={h['P']:.4f} d depth {h['depth'] * 100:.0f}% catalogues: {h['catalogue_verdict']}")
+    unchecked = [h['tic'] for h in hits if h['catalogue_verdict'] == 'unchecked']
     fresh = [h for h in hits if h['catalogue_verdict'] == 'not_listed']
     log(f'  {len(fresh)} not in any catalogue checked; pixel checks')
     tp_urls = sector_urls(sector, 'tp') if fresh else {}
@@ -349,11 +367,14 @@ def run(sector, max_stars):
     db.setdefault('runs', []).append({
         'sector': sector, 'utc': datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M'),
         'light_curves': len(lc_urls), 'stars_searched': len(stars), 'eclipse_hits': len(hits),
-        'not_in_catalogues': len(fresh), 'added': added})
+        'not_in_catalogues': len(fresh), 'added': added,
+        # Hits whose catalogue check could not finish: kept so a person can check them by hand.
+        'unchecked': [{'tic': h['tic'], 'period_d': round(h['P'], 5), 'depth_pct': round(h['depth'] * 100, 1)}
+                      for h in hits if h['tic'] in unchecked]})
     db['runs'] = db['runs'][-24:]
     db['updated_utc'] = datetime.now(timezone.utc).strftime('%Y-%m-%d')
     json.dump(db, open(DATA, 'w'), indent=2, ensure_ascii=False)
-    log(f'Done: {added} robot candidates added')
+    log(f'Done: {added} robot candidates added; {len(unchecked)} hits left unchecked (catalogues did not answer)')
     return added
 
 
