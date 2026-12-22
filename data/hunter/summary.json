@@ -1,24 +1,24 @@
 {
- "updated_utc": "2026-12-22T12:30:10Z",
+ "updated_utc": "2026-12-22T20:00:37Z",
  "version": "BK-08 hunter 1.2",
  "targets_total": 3000,
- "stars_processed": 396,
- "stars_searched": 376,
+ "stars_processed": 436,
+ "stars_searched": 415,
  "stars_no_data": 19,
- "stars_error": 1,
+ "stars_error": 2,
  "signals_by_class": {
-  "False Positive": 177,
-  "Confirmed Exoplanet": 15
+  "False Positive": 190,
+  "Confirmed Exoplanet": 16
  },
  "hz_priority_candidates": 0,
  "last_run": {
-  "started_utc": "2026-12-22T12:03:30Z",
-  "finished_utc": "2026-12-22T12:30:10Z",
+  "started_utc": "2026-12-22T19:37:20Z",
+  "finished_utc": "2026-12-22T20:00:37Z",
   "stars": 40,
-  "searched": 36,
-  "no_data": 4,
-  "errors": 0,
+  "searched": 39,
+  "no_data": 0,
+  "errors": 1,
   "version": "BK-08 hunter 1.2",
-  "commit": "dcc7d56"
+  "commit": "9b2c695"
  }
 }
