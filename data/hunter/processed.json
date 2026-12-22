@@ -210,10 +210,10 @@
 96,
 106
 ],
-"n_points": 55295,
-"noise_ppm": 235.3,
+"n_points": 52884,
+"noise_ppm": 233.5,
 "dist_pc": 3.29,
-"analysed_utc": "2026-12-19T20:27:16Z",
+"analysed_utc": "2026-12-22T23:30:04Z",
 "error": null,
 "known": [
 "GJ 887 d",
@@ -222,7 +222,7 @@
 "GJ 887 b"
 ],
 "archive_ok": true,
-"attempts": 1
+"attempts": 2
 },
 "Gaia DR3 385334196532776576": {
 "tic": null,
@@ -491,14 +491,14 @@
 103,
 106
 ],
-"n_points": 58155,
-"noise_ppm": 261.7,
+"n_points": 55444,
+"noise_ppm": 259.9,
 "dist_pc": 4.35,
-"analysed_utc": "2026-12-19T20:47:32Z",
+"analysed_utc": "2026-12-22T23:30:04Z",
 "error": null,
 "known": [],
 "archive_ok": true,
-"attempts": 1
+"attempts": 2
 },
 "Gaia DR3 5951824121022278144": {
 "tic": 218263393,
@@ -657,14 +657,14 @@
 48,
 72
 ],
-"n_points": 61452,
-"noise_ppm": 6093.4,
+"n_points": 59709,
+"noise_ppm": 6091.4,
 "dist_pc": 4.97,
-"analysed_utc": "2026-12-19T21:04:36Z",
+"analysed_utc": "2026-12-22T23:30:04Z",
 "error": null,
 "known": [],
 "archive_ok": true,
-"attempts": 1
+"attempts": 2
 },
 "Gaia DR3 3195919254111314816": {
 "tic": 67772873,
@@ -977,14 +977,14 @@
 103,
 104
 ],
-"n_points": 64123,
-"noise_ppm": 1694.0,
+"n_points": 61664,
+"noise_ppm": 1676.0,
 "dist_pc": 5.89,
-"analysed_utc": "2026-12-19T23:35:26Z",
+"analysed_utc": "2026-12-22T23:30:04Z",
 "error": null,
 "known": [],
 "archive_ok": true,
-"attempts": 1
+"attempts": 2
 },
 "Gaia DR3 4293318823182081408": {
 "tic": 176188045,
@@ -1132,14 +1132,14 @@
 94,
 105
 ],
-"n_points": 43685,
-"noise_ppm": 248.7,
+"n_points": 41691,
+"noise_ppm": 246.5,
 "dist_pc": 6.16,
-"analysed_utc": "2026-12-19T23:38:07Z",
+"analysed_utc": "2026-12-22T23:34:13Z",
 "error": null,
 "known": [],
 "archive_ok": true,
-"attempts": 1
+"attempts": 2
 },
 "Gaia DR3 6322070093095493504": {
 "tic": 36853511,
@@ -1844,17 +1844,17 @@
 23,
 50
 ],
-"n_points": 23953,
-"noise_ppm": 644.7,
+"n_points": 23053,
+"noise_ppm": 642.4,
 "dist_pc": 8.08,
-"analysed_utc": "2026-12-20T06:09:56Z",
+"analysed_utc": "2026-12-22T23:35:48Z",
 "error": null,
 "known": [
 "GJ 486 b",
 "TOI-1827.01"
 ],
 "archive_ok": true,
-"attempts": 1
+"attempts": 2
 },
 "Gaia DR3 5559035514779971456": {
 "tic": 130370378,
@@ -1936,14 +1936,14 @@
 57,
 58
 ],
-"n_points": 75327,
-"noise_ppm": 456.8,
+"n_points": 72613,
+"noise_ppm": 455.5,
 "dist_pc": 8.09,
-"analysed_utc": "2026-12-20T06:10:59Z",
+"analysed_utc": "2026-12-22T23:36:07Z",
 "error": null,
 "known": [],
 "archive_ok": true,
-"attempts": 1
+"attempts": 2
 },
 "Gaia DR3 4719430087707860736": {
 "tic": 231055581,
@@ -2448,11 +2448,11 @@
 "n_points": 70249,
 "noise_ppm": 999.6,
 "dist_pc": 8.84,
-"analysed_utc": "2026-12-20T15:13:43Z",
+"analysed_utc": "2026-12-22T23:36:09Z",
 "error": null,
 "known": [],
 "archive_ok": true,
-"attempts": 1
+"attempts": 2
 },
 "Gaia DR3 922225002820369152": {
 "tic": 371272665,
@@ -3194,13 +3194,13 @@
 "n_points": 69228,
 "noise_ppm": 2851.4,
 "dist_pc": 9.78,
-"analysed_utc": "2026-12-20T20:52:20Z",
+"analysed_utc": "2026-12-22T23:37:47Z",
 "error": null,
 "known": [
 "G 268-110 b"
 ],
 "archive_ok": true,
-"attempts": 1
+"attempts": 2
 },
 "Gaia DR3 5699418131466175488": {
 "tic": 437229644,
@@ -4621,13 +4621,13 @@
 106
 ],
 "n_points": 70118,
-"noise_ppm": 1557.5,
+"noise_ppm": 1557.6,
 "dist_pc": 11.09,
-"analysed_utc": "2026-12-21T06:26:07Z",
+"analysed_utc": "2026-12-22T23:37:48Z",
 "error": null,
 "known": [],
 "archive_ok": true,
-"attempts": 1
+"attempts": 2
 },
 "Gaia DR3 4282578724832056576": {
 "tic": 227642705,
@@ -5968,7 +5968,7 @@
 "n_points": 65378,
 "noise_ppm": 627.8,
 "dist_pc": 11.95,
-"analysed_utc": "2026-12-22T02:40:34Z",
+"analysed_utc": "2026-12-22T23:38:18Z",
 "error": null,
 "known": [
 "GJ 180 c",
@@ -5976,7 +5976,7 @@
 "GJ 180 d"
 ],
 "archive_ok": true,
-"attempts": 1
+"attempts": 2
 },
 "Gaia DR3 354077348697687424": {
 "tic": 409527090,
@@ -6962,7 +6962,7 @@
 "n_points": 61774,
 "noise_ppm": 1877.7,
 "dist_pc": 12.61,
-"analysed_utc": "2026-12-22T19:37:23Z",
+"analysed_utc": "2026-12-22T23:40:01Z",
 "error": null,
 "known": [
 "GJ 1132 b",
@@ -6970,7 +6970,7 @@
 "TOI-667.01"
 ],
 "archive_ok": true,
-"attempts": 1
+"attempts": 2
 },
 "Gaia DR3 2858600494141185280": {
 "tic": 267688052,
