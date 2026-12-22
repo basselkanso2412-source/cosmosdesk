@@ -11,6 +11,9 @@ on:
       n:
         description: 'Stars to search this run'
         default: '40'
+      only:
+        description: 'Re-analyse only these Gaia DR3 ids (comma-separated), e.g. after a vetting fix'
+        default: ''
 
 permissions:
   contents: write
@@ -37,7 +40,15 @@ jobs:
       - run: pip install -r bk357_hunter/requirements-ci.txt
 
       - name: Hunt
-        run: python bk357_hunter/hunter_ci.py --n "${{ github.event.inputs.n || '40' }}" --workers 4
+        env:
+          N: ${{ github.event.inputs.n || '40' }}
+          ONLY: ${{ github.event.inputs.only || '' }}
+        run: |
+          if [ -n "$ONLY" ]; then
+            python bk357_hunter/hunter_ci.py --only "$ONLY" --workers 4
+          else
+            python bk357_hunter/hunter_ci.py --n "$N" --workers 4
+          fi
 
       - name: Commit results and evidence
         if: always()

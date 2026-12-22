@@ -14,7 +14,8 @@ Run on EVERY available 2-min SPOC sector of the star (not only the sectors that 
   4. physics / spots   — reject if duration / period > 0.12, if the out-of-transit light curve waves at
                          P or P/2 (starspots / ellipsoidal), if it brightens at phase 0.5, or if the dip is
                          shorter than 0.25 × the central-transit duration T14 this star allows (spikes)
-  5. centroid / bkg    — reject if the flux-weighted centroid (MOM_CENTR1/2) moves by > 3σ in transit, or
+  5. centroid / bkg    — reject if the flux-weighted centroid (MOM_CENTR1/2) moves by > 3σ in transit
+                         and the implied dimming source (shift / depth) lies > 0.3 px (~6″) off the target, or
                          if SAP_BKG changes by > 20 % (and > 3σ) in transit
   6. ranking           — 0.25 ≤ S_eff ≤ 2.0 S⊕ and R_p ≤ 2.5 R⊕ → top priority (habitable zone, small)
 
@@ -32,6 +33,7 @@ CADENCE_D = 2 / 1440
 LIMITS = {
     'combined_snr_min': 7.1, 'sap_snr_min': 4.0, 'sap_ratio_min': 0.5, 'leave_out_snr_min': 4.0, 'min_transits': 3,
     'dur_over_p_max': 0.12, 'short_frac_of_t14': 0.25, 'centroid_sigma_max': 3.0,
+    'centroid_offset_px_max': 0.3,
     'bkg_jump_frac_max': 0.20, 'bkg_sigma': 3.0, 'wave_sigma': 3.0, 'wave_frac_of_depth': 0.3,
     'brighten_sigma': 3.0, 'brighten_frac_of_depth': 0.1,
     'hz_seff': [0.25, 2.0], 'hz_rp_max': 2.5,
@@ -403,7 +405,11 @@ def run(sectors, sig, star, search_baseline):
     else:
         rep['incomplete'].append('phase 0.5 not covered')
 
-    # 5. centroid and background
+    # 5. centroid and background. A significant shift alone is not enough: on a bright star with many
+    #    transits even the target's own dip moves the light centre measurably whenever neighbours add
+    #    light (GJ 1132 b: 0.18 mpix at 3.3σ). As in Kepler DV, turn the shift into the position of the
+    #    dimming source (shift / depth) and veto only a significant shift whose source lies off the target.
+    cen = {}
     for k, name in (('cx', 'MOM_CENTR1 (column)'), ('cy', 'MOM_CENTR2 (row)')):
         y = cat(k)
         if np.isfinite(y).sum() < 0.5 * len(y):
@@ -416,9 +422,16 @@ def run(sectors, sig, star, search_baseline):
         z = abs(Dc) / sDc if sDc > 0 else 0
         rep[f'centroid_{k}_shift_mpix'] = round(-Dc * 1e3, 3)
         rep[f'centroid_{k}_sigma'] = round(z, 2)
-        if z > L['centroid_sigma_max']:
-            rep['fail'].append(f'{name} moves {-Dc * 1e3:.2f} mpix in transit ({z:.1f}σ > {L["centroid_sigma_max"]:g}σ): '
-                               'the dip is probably on a neighbouring star')
+        cen[k] = (name, Dc, z)
+    if cen and D > 0:
+        off = float(np.sqrt(sum((Dc / D) ** 2 for _, Dc, _ in cen.values())))     # pixels
+        rep['centroid_source_offset_px'] = round(off, 3)
+        rep['centroid_source_offset_arcsec'] = round(off * 21.0, 1)
+        for name, Dc, z in cen.values():
+            if z > L['centroid_sigma_max'] and off > L['centroid_offset_px_max']:
+                rep['fail'].append(f'{name} moves {-Dc * 1e3:.2f} mpix in transit ({z:.1f}σ > {L["centroid_sigma_max"]:g}σ), '
+                                   f'placing the dimming source {off:.2f} px ({off * 21:.0f}″) from the target: '
+                                   'the dip is probably on a neighbouring star')
     y = cat('bkg')
     if np.isfinite(y).sum() >= 0.5 * len(y):
         Db_, sDb_, trk, _ = shift(t, y, P, t0, dur)

@@ -49,7 +49,7 @@ sys.path.insert(0, HERE)
 DATA = os.path.join(ROOT, 'data', 'hunter')
 FIGS = os.path.join(ROOT, 'static', 'hunter')
 GAIA = os.path.join(HERE, 'gaia_mdwarfs_30pc.csv')
-VERSION = 'BK-08 hunter 1.2'
+VERSION = 'BK-08 hunter 1.3'
 CANDIDATE_CLASSES = ('Independent Unverified Candidate', 'Requires Follow-up')
 R_EARTH_PER_SUN = 109.076
 
@@ -287,7 +287,11 @@ def analyse(tg, max_sectors=4, pmin=0.5, pmax=25.0):
                 break
             ph = ((t - sig['t0'] + 0.5 * sig['period']) % sig['period']) - 0.5 * sig['period']
             mask &= np.abs(ph) > sig['duration']
-        # 4. repeat test: a transit disappears once masked; variability keeps coming back at the same period
+        # 4. repeat test: variability keeps coming back at the same period once masked. But a real transit
+        #    does too when the first search got the period slightly wrong: the mask drifts off later
+        #    transits and the next search re-finds the same dips (this fired on GJ 357 b, L 98-59 c and d).
+        #    So it is a soft flag: it does not reject a signal by itself; deep vetting on all sectors
+        #    (out-of-transit waves at P and P/2, per-transit consistency, leave-2-out) decides.
         sg = rec['signals']
         for i, x in enumerate(sg):
             for y in sg[i + 1:]:
@@ -295,8 +299,9 @@ def analyse(tg, max_sectors=4, pmin=0.5, pmax=25.0):
                 if any(abs(r / m - 1) < 0.01 for m in (1, 2, 0.5, 3, 1 / 3)):
                     for z in (x, y):
                         why = f'the same period (or a multiple) recurs after masking ({x["period"]:.4f} / {y["period"]:.4f} d): periodic variability'
-                        if why not in z['fp_reasons']:
-                            z['fp_reasons'].append(why)
+                        z.setdefault('soft_flags', [])
+                        if why not in z['soft_flags']:
+                            z['soft_flags'].append(why)
         all_sectors = None
         search_baseline = float(t.max() - t.min())
         for sig in sg:
@@ -338,6 +343,9 @@ def analyse(tg, max_sectors=4, pmin=0.5, pmax=25.0):
                         sig['class'] = 'False Positive'
                     elif not rep['passed']:
                         sig['class'] = 'Requires Follow-up'
+            if sig['class'] == 'False Positive':             # rejected on other grounds: show the soft flag too
+                sig['fp_reasons'] = sig.get('fp_reasons', []) + [w for w in sig.get('soft_flags', [])
+                                                                 if w not in sig.get('fp_reasons', [])]
             if sig['class'] in CANDIDATE_CLASSES:
                 sig['requires_followup'] = True
             if sig['class']:
@@ -400,7 +408,7 @@ def main():
                 for s in r['signals']:
                     print(f"    signal {s['iteration']}: P={s['period']:.4f} SDE={s['sde']:.2f} SNR={s['snr']:.1f} "
                           f"depth={s['depth'] * 1e6:.0f}ppm dur={s['duration'] * 24:.2f}h n={s['n_transits']} "
-                          f"class={s.get('class')} flags={s['vetting_flags']} fp={s.get('fp_reasons')}", flush=True)
+                          f"class={s.get('class')} flags={s['vetting_flags']} fp={s.get('fp_reasons')} soft={s.get('soft_flags')}", flush=True)
                     if s.get('deep_vetting'):
                         d = {k: v for k, v in s['deep_vetting'].items() if k not in ('transits', 'limits')}
                         print('   ', json.dumps(d, default=float, ensure_ascii=False), flush=True)
