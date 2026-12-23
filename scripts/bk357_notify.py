@@ -519,6 +519,49 @@ def test_email():
     return 'BK357 TEST alert: your robot e-mails work', body
 
 
+HUNT_START = '2026-12-19'                 # first BK-08 hunter run: day 1 of the daily log
+
+
+def daily_post():
+    """The day's X post (robot progress, honest numbers) in an e-mail with a one-tap Post on X button."""
+    from datetime import datetime, timezone, timedelta, date
+
+    def load(path, default):
+        try:
+            return json.load(open(os.path.join(ROOT, path), encoding='utf-8'))
+        except Exception:
+            return default
+    summ = load('data/hunter/summary.json', {})
+    proc = load('data/hunter/processed.json', {})
+    tess = load('data/tess_discoveries.json', {})
+    now = datetime.now(timezone.utc)
+
+    def recent(v):
+        t = v.get('analysed_utc')
+        return bool(t) and now - datetime.fromisoformat(t.replace('Z', '+00:00')) < timedelta(hours=24)
+    today = sum(1 for v in proc.values() if recent(v))
+    total, goal = len(proc), summ.get('targets_total') or 3000
+    cls = summ.get('signals_by_class', {})
+    known = cls.get('Confirmed Exoplanet', 0)
+    cands = sum(v for k, v in cls.items() if k not in ('False Positive', 'Confirmed Exoplanet'))
+    day_n = (date.fromisoformat(now.strftime('%Y-%m-%d')) - date.fromisoformat(HUNT_START)).days + 1
+    found = (f"🚨 New candidates: {cands}, being checked now." if cands
+             else "New planet candidates: 0, still hunting.")
+    text = (f"🔭 BK357 robots, day {day_n}: searched {today} nearby red dwarfs in NASA TESS data today "
+            f"({total}/{goal} so far).\n"
+            f"✅ Known planets re-found on their own: {known}\n"
+            f"{found}\n"
+            f"⭐ Uncatalogued stars found: {len(tess.get('finds', []))}\n"
+            f"Live: {SITE}/live\n#TESS #Exoplanets #Astronomy")
+    sections = (f'<p style="font-size:15px">Your post for today, ready to go ({len(text)} of 280 characters):</p>'
+                f'<div style="white-space:pre-wrap;background:#0c1530;border:1px solid #1d2a55;border-radius:10px;'
+                f'padding:14px;font-size:15px;line-height:1.5">{E(text)}</div>'
+                f'<p>{x_button(text)} {button(f"{SITE}/live", "Open DeepScan-BK357 LIVE ↗", "#22d3ee")}</p>')
+    body = shell(f'Daily X post · day {day_n}', 'BK357 ROBOTS · DAILY POST', '#22d3ee', sections,
+                 'Sent once a day by GitHub Actions. Nothing is posted until you press Post on X.')
+    return f'BK357 daily X post · day {day_n}', body, text
+
+
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
     ap = argparse.ArgumentParser()
@@ -527,7 +570,17 @@ def main():
     ap.add_argument('--only', default='hunter,tess', help='alert streams: hunter,tess,sky,exo')
     ap.add_argument('--zenodo-test', metavar='TIC', help='create one unpublished Zenodo draft for a TESS find, then stop')
     ap.add_argument('--test-email', action='store_true', help='send one TEST email and stop (no state change)')
+    ap.add_argument('--daily-post', action='store_true', help="e-mail today's ready-made X post and stop")
     a = ap.parse_args()
+    if a.daily_post:
+        subject, body, text = daily_post()
+        print(text)
+        if a.dry_run:
+            open('preview_daily.html', 'w', encoding='utf-8').write(body)
+            print(f'DRY RUN: "{subject}" · preview_daily.html')
+            return
+        print(f'sent daily post (id {send(subject, body, [])})')
+        return
     if a.test_email:
         subject, body = test_email()
         if a.dry_run:

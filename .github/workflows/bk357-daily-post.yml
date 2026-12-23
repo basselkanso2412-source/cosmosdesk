@@ -1,0 +1,25 @@
+name: BK357 daily X post
+# Once a day: e-mails the day's ready-made X post (robot progress). Nothing is posted automatically.
+on:
+  schedule:
+    - cron: '23 17 * * *'       # 17:23 UTC = 19:23 Beirut
+  workflow_dispatch:
+
+jobs:
+  daily-post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests astropy
+      - name: E-mail today's X post
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          NOTIFY_TO: ${{ secrets.NOTIFY_TO }}
+          NOTIFY_FROM: ${{ secrets.NOTIFY_FROM }}
+        run: python scripts/bk357_notify.py --daily-post
