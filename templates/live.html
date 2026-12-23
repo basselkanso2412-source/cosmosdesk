@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeepScan-BK357 LIVE · CosmosDesk</title>
+<style>
+  :root { --bg:#070b18; --card:#0d1530; --line:#1d2a55; --cyan:#22d3ee; --text:#e6ecff; --dim:#8b97c2; --amber:#fbbf24; --green:#4ade80; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:22px 16px 40px; }
+  h1 { margin:0; font-size:clamp(28px,6vw,44px); letter-spacing:.5px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  h1 b { color:var(--cyan); }
+  .pill { font-size:14px; border:2px solid var(--cyan); color:var(--cyan); border-radius:99px; padding:3px 14px; display:inline-flex; align-items:center; gap:8px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--cyan); animation:pulse 1.6s infinite; }
+  .pill.off { border-color:#f87171; color:#f87171; } .pill.off .dot { background:#f87171; animation:none; }
+  @keyframes pulse { 50% { opacity:.25; } }
+  .sub { color:var(--dim); margin:6px 0 18px; }
+  .sub a { color:var(--cyan); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin-bottom:14px; }
+  .now h3 { margin:0 0 6px; color:var(--cyan); font-size:13px; letter-spacing:1.5px; }
+  .now .msg { font-size:18px; }
+  .now .ago { color:var(--dim); font-size:13px; }
+  .check { color:var(--green); font-size:14px; margin:-4px 0 14px; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:14px; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
+  .tile .n { font-size:30px; font-weight:800; }
+  .tile .l { color:var(--dim); font-size:13px; }
+  h2 { font-size:18px; color:var(--cyan); margin:0 0 10px; }
+  canvas { width:100%; height:auto; display:block; }
+  .legend { color:var(--dim); font-size:13px; display:flex; gap:16px; flex-wrap:wrap; margin-top:8px; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; vertical-align:-1px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  td, th { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--dim); font-weight:600; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:760px) { .two { grid-template-columns:1fr; } }
+  .muted { color:var(--dim); font-size:13px; }
+  a { color:var(--cyan); }
+</style>
+</head>
+<body>
+<main>
+  <h1>DEEPSCAN-<b>BK357</b> <span class="pill" id="pill"><span class="dot"></span><span id="pilltxt">LIVE</span></span></h1>
+  <div class="sub">COSMOSDESK // BY BK357 · robots scanning NASA TESS light curves and the live ZTF sky · <a href="/">back to CosmosDesk</a></div>
+
+  <div class="card now">
+    <h3>RIGHT NOW</h3>
+    <div class="msg" id="now">Loading…</div>
+    <div class="ago" id="nowago"></div>
+  </div>
+  <div class="check" id="selfcheck"></div>
+
+  <div class="tiles">
+    <div class="tile"><div class="n" id="t-stars">–</div><div class="l">nearby red dwarfs scanned in TESS data (BK-08 hunter)</div></div>
+    <div class="tile"><div class="n" id="t-today">–</div><div class="l">TESS stars today</div></div>
+    <div class="tile"><div class="n" id="t-alerts">–</div><div class="l">newest ZTF sky alerts</div></div>
+    <div class="tile"><div class="n" id="t-cand">–</div><div class="l">candidates waiting for review</div></div>
+    <div class="tile"><div class="n" id="t-tess">–</div><div class="l">BK357 TESS finds (uncatalogued stars)</div></div>
+  </div>
+
+  <div class="card">
+    <h2>Everything DeepScan has checked on the sky</h2>
+    <canvas id="sky" width="1000" height="520"></canvas>
+    <div class="legend">
+      <span><i style="background:var(--cyan)"></i>TESS star searched</span>
+      <span><i style="background:#64748b"></i>star with no TESS data</span>
+      <span><i style="background:var(--green)"></i>star with a known planet re-found</span>
+      <span><i style="background:var(--amber)"></i>ZTF sky alert</span>
+    </div>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <h2>Robot runs</h2>
+      <table><thead><tr><th>Finished (Beirut)</th><th>Robot</th><th>Result</th></tr></thead><tbody id="runs"></tbody></table>
+    </div>
+    <div class="card">
+      <h2>Newest sky alerts</h2>
+      <table><thead><tr><th>Object</th><th>Type guess</th><th>Seen</th></tr></thead><tbody id="alerts"></tbody></table>
+      <div class="muted" style="margin-top:8px">ZTF alerts via ALeRCE; the type is a machine-learning guess, not a classification.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Self-check: known planets the hunter re-found on its own</h2>
+    <div id="recovered" class="muted">–</div>
+  </div>
+
+  <div class="muted">Data: NASA TESS (MAST), Gaia DR3, ZTF via ALeRCE. Updates on its own every minute. A signal is a candidate, never a discovery, until it is checked and accepted.</div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const beirut = iso => iso ? new Date(iso).toLocaleString('en-GB', {timeZone:'Asia/Beirut', day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'}) : '–';
+function ago(iso) {
+  if (!iso) return '';
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return m + ' min ago';
+  if (m < 48 * 60) return Math.round(m / 60) + ' h ago';
+  return Math.round(m / 1440) + ' days ago';
+}
+const mjdIso = mjd => new Date((mjd - 40587) * 86400000).toISOString();
+
+// Mollweide sky map, RA increasing to the left like a real sky chart.
+const cv = $('sky'), cx = cv.getContext('2d');
+function proj(ra, dec) {
+  let l = ra > 180 ? ra - 360 : ra;                    // -180..180
+  const phi = dec * Math.PI / 180;
+  let t = phi;
+  for (let i = 0; i < 12; i++) {
+    const f = 2 * t + Math.sin(2 * t) - Math.PI * Math.sin(phi);
+    const d = 2 + 2 * Math.cos(2 * t);
+    if (Math.abs(d) < 1e-9) break;
+    t -= f / d;
+  }
+  const W = cv.width / 2 - 12, H = cv.height / 2 - 12;
+  const x = -(l / 180) * Math.cos(t), y = Math.sin(t);
+  return [cv.width / 2 + x * W, cv.height / 2 - y * H];
+}
+function grid() {
+  cx.clearRect(0, 0, cv.width, cv.height);
+  cx.strokeStyle = '#1d2a55'; cx.lineWidth = 1;
+  for (let ra = 0; ra < 360; ra += 30) {
+    cx.beginPath();
+    for (let d = -90; d <= 90; d += 3) { const [x, y] = proj(ra === 180 ? 179.99 : ra, d); d === -90 ? cx.moveTo(x, y) : cx.lineTo(x, y); }
+    cx.stroke();
+  }
+  for (let d = -60; d <= 60; d += 30) {
+    cx.beginPath();
+    for (let ra = -179.9; ra <= 179.9; ra += 2) { const [x, y] = proj((ra + 360) % 360, d); ra === -179.9 ? cx.moveTo(x, y) : cx.lineTo(x, y); }
+    cx.stroke();
+  }
+  cx.strokeStyle = '#2b3d7a'; cx.lineWidth = 2;
+  cx.beginPath();
+  for (let ra = -179.9; ra <= 179.9; ra += 1) { const [x, y] = proj((ra + 360) % 360, -89.99); }
+  cx.ellipse(cv.width / 2, cv.height / 2, cv.width / 2 - 12, cv.height / 2 - 12, 0, 0, 2 * Math.PI);
+  cx.stroke();
+  cx.fillStyle = '#5b6a9a'; cx.font = '13px sans-serif';
+  for (const h of [0, 6, 12, 18]) { const [x, y] = proj(h * 15 + 0.01, 0); cx.fillText(h + 'h', x + 4, y - 4); }
+}
+function dots(list, color, r) {
+  cx.fillStyle = color;
+  for (const p of list) { const [x, y] = proj(p.ra, p.dec); cx.beginPath(); cx.arc(x, y, r, 0, 2 * Math.PI); cx.fill(); }
+}
+
+let D = null, A = null;
+function render() {
+  grid();
+  if (D) {
+    dots(D.stars.filter(s => s.status !== 'searched'), '#64748b', 2.5);
+    dots(D.stars.filter(s => s.status === 'searched' && !s.known.length), '#22d3ee', 3);
+    dots(D.stars.filter(s => s.known.length), '#4ade80', 4);
+  }
+  if (A) dots(A.alerts, '#fbbf24', 3.5);
+}
+
+async function load() {
+  let ok = true;
+  try {
+    const r = await fetch('/api/deepscan/live', {cache: 'no-store'});
+    D = await r.json();
+  } catch (e) { ok = false; }
+  try {
+    const r = await fetch('/api/sky/live', {cache: 'no-store'});
+    A = await r.json();
+    if (!A.alerts) A = null;
+  } catch (e) { A = null; }
+  $('pill').classList.toggle('off', !ok);
+  $('pilltxt').textContent = ok ? 'LIVE' : 'OFFLINE';
+  if (D) {
+    const h = D.hunter, last = h.runs[0];
+    const newest = D.stars[0];
+    let msg = 'Waiting for the next robot run…';
+    if (newest) msg = `Last star checked: TIC ${esc(newest.tic)}${newest.dist_pc ? ` (${newest.dist_pc} pc away)` : ''} · ` +
+      (newest.known.length ? `known planet host (${esc(newest.known.slice(0, 2).join(', '))})` :
+       newest.status === 'searched' ? 'searched for repeating dips' : 'no TESS light curve yet');
+    if (last) msg += ` · last run: ${last.searched} of ${last.stars} stars searched`;
+    $('now').innerHTML = msg;
+    $('nowago').textContent = last ? 'BK-08 hunter run finished ' + ago(last.finished_utc) + ' · next run within a few hours' : '';
+    const rec = h.recovered_planets;
+    const sys = p => p.names.length ? p.names[0].replace(/ [b-z]$/, '').replace(/\.0\d$/, '') + ' system' : 'TIC ' + p.tic;
+    $('selfcheck').textContent = rec.length ? `Real-data self-check: the hunter re-found ${rec.length} known planet signals blind (e.g. ${rec.slice(0, 2).map(p => sys(p) + ', P = ' + p.period + ' d').join('; ')}).` : '';
+    $('t-stars').textContent = h.stars_processed + ' / ' + h.targets_total;
+    $('t-today').textContent = h.stars_today;
+    $('t-cand').textContent = h.candidates.length;
+    $('t-tess').textContent = D.tess.finds;
+    const rows = [];
+    for (const r of h.runs.slice(0, 8)) rows.push([r.finished_utc, 'BK-08 hunter', `${r.searched}/${r.stars} stars searched${r.errors ? `, ${r.errors} error` : ''}`]);
+    for (const r of D.tess.runs) rows.push([r.utc.replace(' ', 'T') + ':00Z', 'TESS robots', `Sector ${r.sector}: ${r.stars_searched} stars, ${r.eclipse_hits} eclipse hits, ${r.added} new`]);
+    rows.sort((a, b) => b[0] < a[0] ? -1 : 1);
+    $('runs').innerHTML = rows.slice(0, 10).map(r => `<tr><td>${beirut(r[0])}</td><td>${r[1]}</td><td>${esc(r[2])}</td></tr>`).join('');
+    $('recovered').innerHTML = rec.length ? rec.map(p => `${esc(sys(p))} (TIC ${p.tic}) · P = ${p.period} d`).join('<br>') : 'None yet.';
+  }
+  if (A) {
+    $('t-alerts').textContent = A.alerts.length;
+    $('alerts').innerHTML = A.alerts.slice(0, 10).map(a =>
+      `<tr><td><a href="${esc(a.alerce_url)}" target="_blank" rel="noopener">${esc(a.oid)}</a></td><td>${esc(a.cls)} ${a.prob ? Math.round(a.prob * 100) + '%' : ''}</td><td>${esc(ago(mjdIso(a.lastmjd)))}</td></tr>`).join('');
+  } else { $('t-alerts').textContent = '–'; $('alerts').innerHTML = '<tr><td colspan="3" class="muted">ZTF feed not answering right now.</td></tr>'; }
+  render();
+}
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>

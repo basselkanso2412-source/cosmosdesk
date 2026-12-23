@@ -194,6 +194,66 @@ def tess_discoveries():
     return resp
 
 
+@app.route('/live')
+def deepscan_live_page():
+    """DeepScan-BK357 LIVE: the online dashboard (works on any phone or computer)."""
+    resp = Response(render_template('live.html'), mimetype='text/html')
+    resp.headers['Cache-Control'] = 'public, max-age=300'
+    return resp
+
+
+@app.route('/api/deepscan/live')
+def deepscan_live():
+    """Everything the BK357 robots have checked: BK-08 hunter progress, its sky coverage, TESS robot runs."""
+    base = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
+
+    def load(*parts, default=None):
+        try:
+            with open(os.path.join(base, *parts), encoding='utf-8') as f:
+                return json.load(f)
+        except Exception:
+            return default
+
+    summary = load('hunter', 'summary.json', default={}) or {}
+    runs = load('hunter', 'runs.json', default=[]) or []
+    processed = load('hunter', 'processed.json', default={}) or {}
+    signals = load('hunter', 'signals.json', default=[]) or []
+    radec = load('hunter', 'targets_radec.json', default={}) or {}
+    tess = load('tess_discoveries.json', default={}) or {}
+    today = time.strftime('%Y-%m-%d', time.gmtime())
+    stars = []
+    for gid, v in processed.items():
+        if gid in radec:
+            stars.append({'ra': radec[gid][0], 'dec': radec[gid][1], 'tic': v.get('tic'), 'status': v.get('status'),
+                          'utc': v.get('analysed_utc'), 'known': v.get('known') or [], 'dist_pc': v.get('dist_pc')})
+    stars.sort(key=lambda x: x['utc'] or '', reverse=True)
+    recovered = sorted({(s.get('tic'), s.get('period') and round(s['period'], 4)) for s in signals
+                        if s.get('class') == 'Confirmed Exoplanet'}, key=lambda t: t[0] or 0)
+    known_names = {}
+    for v in processed.values():
+        for k in v.get('known') or []:
+            known_names.setdefault(v.get('tic'), []).append(k)
+    candidates = [s for s in signals if s.get('class') not in ('False Positive', 'Confirmed Exoplanet')]
+    data = {
+        'hunter': {
+            'version': summary.get('version'), 'updated_utc': summary.get('updated_utc'),
+            'targets_total': summary.get('targets_total') or len(radec),
+            'stars_processed': len(processed),
+            'stars_today': sum(1 for v in processed.values() if (v.get('analysed_utc') or '').startswith(today)),
+            'signals_by_class': summary.get('signals_by_class', {}),
+            'candidates': [{'tic': c['tic'], 'period': c.get('period'), 'class': c.get('class')} for c in candidates],
+            'recovered_planets': [{'tic': t, 'period': p, 'names': known_names.get(t, [])[:3]} for t, p in recovered],
+            'runs': runs[-12:][::-1],
+        },
+        'stars': stars,
+        'tess': {'finds': len(tess.get('finds', [])), 'runs': (tess.get('runs') or [])[-6:][::-1]},
+        'generated_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+    }
+    resp = jsonify(data)
+    resp.headers['Cache-Control'] = 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600'
+    return resp
+
+
 @app.route('/api/sky/live')
 def sky_live():
     """Newest ZTF detections (refreshed every minute)."""
