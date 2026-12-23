@@ -7451,11 +7451,11 @@
 "n_points": 60130,
 "noise_ppm": 6517.5,
 "dist_pc": 12.91,
-"analysed_utc": "2026-12-22T19:54:15Z",
+"analysed_utc": "2026-12-23T00:44:42Z",
 "error": "ValueError: zero-size array to reduction operation maximum which has no identity",
 "known": [],
 "archive_ok": true,
-"attempts": 1
+"attempts": 2
 },
 "Gaia DR3 6823750688771587840": {
 "tic": 206436687,
@@ -7584,6 +7584,658 @@
 "noise_ppm": 798.2,
 "dist_pc": 13.0,
 "analysed_utc": "2026-12-22T19:58:19Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 4165561928540617856": {
+"tic": null,
+"status": "no 2-min TESS data",
+"sectors": null,
+"n_points": null,
+"noise_ppm": null,
+"dist_pc": 13.07,
+"analysed_utc": "2026-12-23T00:44:42Z",
+"error": null,
+"known": null,
+"archive_ok": null,
+"attempts": 1
+},
+"Gaia DR3 1283125607149311360": {
+"tic": 9094160,
+"status": "searched",
+"sectors": [
+23,
+24,
+50
+],
+"n_points": 39597,
+"noise_ppm": 1460.6,
+"dist_pc": 13.05,
+"analysed_utc": "2026-12-23T00:44:42Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 6072726969332631552": {
+"tic": 271946648,
+"status": "searched",
+"sectors": [
+64,
+99,
+100,
+101
+],
+"n_points": 62407,
+"noise_ppm": 1525.4,
+"dist_pc": 13.1,
+"analysed_utc": "2026-12-23T00:44:53Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 1148885991992198016": {
+"tic": 289972535,
+"status": "searched",
+"sectors": [
+60,
+73,
+74,
+79
+],
+"n_points": 53003,
+"noise_ppm": 3148.7,
+"dist_pc": 13.09,
+"analysed_utc": "2026-12-23T00:44:42Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 505516521175942784": {
+"tic": 445501347,
+"status": "searched",
+"sectors": [
+58
+],
+"n_points": 18723,
+"noise_ppm": 2109.0,
+"dist_pc": 13.11,
+"analysed_utc": "2026-12-23T00:47:44Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 157915472050611456": {
+"tic": 125884499,
+"status": "searched",
+"sectors": [
+19,
+43,
+44
+],
+"n_points": 47053,
+"noise_ppm": 7724.0,
+"dist_pc": 13.1,
+"analysed_utc": "2026-12-23T00:47:06Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 3545469496823737984": {
+"tic": 437261155,
+"status": "searched",
+"sectors": [
+9
+],
+"n_points": 15639,
+"noise_ppm": 1359.8,
+"dist_pc": 13.12,
+"analysed_utc": "2026-12-23T00:49:41Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 1800808220175220480": {
+"tic": 298712317,
+"status": "searched",
+"sectors": [
+15,
+55,
+56
+],
+"n_points": 50148,
+"noise_ppm": 480.9,
+"dist_pc": 13.11,
+"analysed_utc": "2026-12-23T00:49:26Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 3144499458967932672": {
+"tic": 271204416,
+"status": "searched",
+"sectors": [
+34,
+61
+],
+"n_points": 31356,
+"noise_ppm": 5087.7,
+"dist_pc": 13.11,
+"analysed_utc": "2026-12-23T00:49:17Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 5690980582306104448": {
+"tic": 396810588,
+"status": "searched",
+"sectors": [
+8,
+35,
+62,
+89
+],
+"n_points": 59736,
+"noise_ppm": 438.7,
+"dist_pc": 13.13,
+"analysed_utc": "2026-12-23T00:50:35Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 377423450888562304": {
+"tic": 196293610,
+"status": "searched",
+"sectors": [
+17,
+57
+],
+"n_points": 29752,
+"noise_ppm": 2863.5,
+"dist_pc": 13.14,
+"analysed_utc": "2026-12-23T00:51:21Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 5690846274384548864": {
+"tic": 289706625,
+"status": "searched",
+"sectors": [
+62,
+89,
+99,
+100
+],
+"n_points": 60218,
+"noise_ppm": 19726.3,
+"dist_pc": 13.15,
+"analysed_utc": "2026-12-23T00:51:32Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 2395413147718069504": {
+"tic": 434106275,
+"status": "searched",
+"sectors": [
+2,
+29,
+69,
+96
+],
+"n_points": 60293,
+"noise_ppm": 790.8,
+"dist_pc": 13.14,
+"analysed_utc": "2026-12-23T00:51:24Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 848178083009862656": {
+"tic": 371493573,
+"status": "searched",
+"sectors": [
+21,
+48,
+75
+],
+"n_points": 41685,
+"noise_ppm": 1724.8,
+"dist_pc": 13.16,
+"analysed_utc": "2026-12-23T00:52:52Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 3637980103080627328": {
+"tic": 115070878,
+"status": "searched",
+"sectors": [
+23,
+46,
+50,
+91
+],
+"n_points": 49590,
+"noise_ppm": 739.8,
+"dist_pc": 13.18,
+"analysed_utc": "2026-12-23T00:54:17Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 409824168780424832": {
+"tic": 453303407,
+"status": "searched",
+"sectors": [
+18,
+58
+],
+"n_points": 32872,
+"noise_ppm": 1032.2,
+"dist_pc": 13.18,
+"analysed_utc": "2026-12-23T00:53:59Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 157915536473892224": {
+"tic": 125884499,
+"status": "searched",
+"sectors": [
+19,
+43,
+44
+],
+"n_points": 47053,
+"noise_ppm": 7724.0,
+"dist_pc": 13.22,
+"analysed_utc": "2026-12-23T00:55:21Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 4741883764414703232": {
+"tic": 231279823,
+"status": "searched",
+"sectors": [
+29,
+30,
+69,
+96
+],
+"n_points": 61044,
+"noise_ppm": 592.9,
+"dist_pc": 13.21,
+"analysed_utc": "2026-12-23T00:54:22Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 1680921595450031232": {
+"tic": 148910748,
+"status": "searched",
+"sectors": [
+14,
+15,
+21
+],
+"n_points": 50966,
+"noise_ppm": 666.6,
+"dist_pc": 13.22,
+"analysed_utc": "2026-12-23T00:56:09Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 5497072086021346688": {
+"tic": 278779899,
+"status": "searched",
+"sectors": [
+93,
+94,
+95,
+96
+],
+"n_points": 57313,
+"noise_ppm": 404.5,
+"dist_pc": 13.17,
+"analysed_utc": "2026-12-23T00:53:52Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 4095396422225930624": {
+"tic": 103218117,
+"status": "searched",
+"sectors": [
+91,
+92
+],
+"n_points": 26617,
+"noise_ppm": 4306.8,
+"dist_pc": 13.23,
+"analysed_utc": "2026-12-23T00:57:33Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 2009439555118168832": {
+"tic": 427162854,
+"status": "searched",
+"sectors": [
+24,
+57
+],
+"n_points": 32611,
+"noise_ppm": 466.1,
+"dist_pc": 13.23,
+"analysed_utc": "2026-12-23T00:57:41Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 6173812151364882688": {
+"tic": 72748505,
+"status": "searched",
+"sectors": [
+11,
+64
+],
+"n_points": 27931,
+"noise_ppm": 2159.8,
+"dist_pc": 13.24,
+"analysed_utc": "2026-12-23T00:57:52Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 3873066031380105216": {
+"tic": 63881698,
+"status": "searched",
+"sectors": [
+22,
+45,
+46
+],
+"n_points": 47818,
+"noise_ppm": 1239.5,
+"dist_pc": 13.25,
+"analysed_utc": "2026-12-23T00:59:28Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 3637980098784983936": {
+"tic": 115070879,
+"status": "searched",
+"sectors": [
+23,
+46,
+50
+],
+"n_points": 39907,
+"noise_ppm": 5874.6,
+"dist_pc": 13.23,
+"analysed_utc": "2026-12-23T00:57:35Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 4347870370990204928": {
+"tic": 49511355,
+"status": "searched",
+"sectors": [
+91
+],
+"n_points": 12002,
+"noise_ppm": 528.3,
+"dist_pc": 13.28,
+"analysed_utc": "2026-12-23T01:00:29Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 4248817876711932416": {
+"tic": 345472607,
+"status": "searched",
+"sectors": [
+54
+],
+"n_points": 8436,
+"noise_ppm": 1150.8,
+"dist_pc": 13.29,
+"analysed_utc": "2026-12-23T01:00:36Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 939599584345993984": {
+"tic": 165204611,
+"status": "searched",
+"sectors": [
+44,
+45,
+47,
+60
+],
+"n_points": 58967,
+"noise_ppm": 1606.0,
+"dist_pc": 13.27,
+"analysed_utc": "2026-12-23T00:59:53Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 1714831771000745344": {
+"tic": 219463771,
+"status": "searched",
+"sectors": [
+47,
+48,
+53,
+60
+],
+"n_points": 59583,
+"noise_ppm": 1484.5,
+"dist_pc": 13.25,
+"analysed_utc": "2026-12-23T00:59:39Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 211810233512673792": {
+"tic": 368483044,
+"status": "searched",
+"sectors": [
+19
+],
+"n_points": 16346,
+"noise_ppm": 652.0,
+"dist_pc": 13.34,
+"analysed_utc": "2026-12-23T01:01:02Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 2452167910719793664": {
+"tic": 257397333,
+"status": "searched",
+"sectors": [
+3,
+30,
+97,
+108
+],
+"n_points": 65844,
+"noise_ppm": 2243.8,
+"dist_pc": 13.35,
+"analysed_utc": "2026-12-23T01:01:17Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 758200712885953280": {
+"tic": 85334035,
+"status": "searched",
+"sectors": [
+22,
+48
+],
+"n_points": 30647,
+"noise_ppm": 1247.7,
+"dist_pc": 13.35,
+"analysed_utc": "2026-12-23T01:01:57Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 1503625448550796032": {
+"tic": 458452740,
+"status": "searched",
+"sectors": [
+16,
+22,
+23,
+49
+],
+"n_points": 56066,
+"noise_ppm": 487.4,
+"dist_pc": 13.37,
+"analysed_utc": "2026-12-23T01:02:24Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 4103671243754951296": {
+"tic": 423865905,
+"status": "searched",
+"sectors": [
+92
+],
+"n_points": 14592,
+"noise_ppm": 754.6,
+"dist_pc": 13.37,
+"analysed_utc": "2026-12-23T01:03:38Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 3652796572020424448": {
+"tic": 287849681,
+"status": "searched",
+"sectors": [
+51,
+91
+],
+"n_points": 17956,
+"noise_ppm": 1509.9,
+"dist_pc": 13.37,
+"analysed_utc": "2026-12-23T01:03:41Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 4884761177275202176": {
+"tic": 170636897,
+"status": "searched",
+"sectors": [
+98,
+106,
+107,
+108
+],
+"n_points": 59499,
+"noise_ppm": 2694.3,
+"dist_pc": 13.36,
+"analysed_utc": "2026-12-23T01:02:13Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 2430731144829585280": {
+"tic": 40082634,
+"status": "searched",
+"sectors": [
+3,
+30,
+42
+],
+"n_points": 38677,
+"noise_ppm": 968.0,
+"dist_pc": 13.38,
+"analysed_utc": "2026-12-23T01:04:13Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 4971869092631523200": {
+"tic": 322736687,
+"status": "searched",
+"sectors": [
+105,
+106
+],
+"n_points": 26493,
+"noise_ppm": 1423.2,
+"dist_pc": 13.4,
+"analysed_utc": "2026-12-23T01:04:39Z",
+"error": null,
+"known": [],
+"archive_ok": true,
+"attempts": 1
+},
+"Gaia DR3 4941774600386872960": {
+"tic": 229152539,
+"status": "searched",
+"sectors": [
+103,
+104,
+105,
+106
+],
+"n_points": 55257,
+"noise_ppm": 1731.6,
+"dist_pc": 13.39,
+"analysed_utc": "2026-12-23T01:04:35Z",
 "error": null,
 "known": [],
 "archive_ok": true,
