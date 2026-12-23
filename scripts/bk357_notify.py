@@ -312,7 +312,8 @@ def tns_draft(o):
 def shell(title, kicker, color, sections, footer):
     return f"""<div style="background:#030712;color:#e8edf5;font-family:Segoe UI,Arial,sans-serif;padding:24px">
       <div style="font:700 12px monospace;letter-spacing:.14em;color:{color}">{kicker}</div>
-      <h2 style="margin:6px 0 14px">{E(title)}</h2>{sections}
+      <h2 style="margin:6px 0 14px">{E(title)}</h2>
+      <p style="margin:0 0 14px">{button(f'{SITE}/live', 'Open DeepScan-BK357 LIVE ↗', '#22d3ee')}</p>{sections}
       <div style="border-left:3px solid #fbbf24;padding:10px 14px;background:#0c1530;color:#9ba8c8;font-size:13px;margin-top:10px">
         {footer}</div></div>"""
 
