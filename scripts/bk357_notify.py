@@ -30,6 +30,7 @@ import math
 import os
 import sys
 import time
+import urllib.parse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -42,6 +43,29 @@ def button(href, label, color='#4ade80'):
             f'background:{color};color:#04110a;font-weight:800;text-decoration:none">{E(label)}</a>')
 
 SITE = 'https://cosmosdesk.vercel.app'
+
+
+def x_text_tess(f):
+    kind = (f.get('kind') or 'variable star').split('(')[0].strip()
+    art = 'an' if kind[:1].lower() in 'aeiou' else 'a'
+    return (f"🔭 New candidate from my BK357 CosmosDesk robots: {f['name']}, {art} {kind.lower()} "
+            f"(period {float(f['period_d']):.3f} d) in NASA TESS data, not listed in any catalogue I checked. "
+            f"A candidate until VSX accepts it. #TESS #Astronomy\n{SITE}/live")
+
+
+def x_text_hunter(g):
+    return (f"🔭 My BK357 robots flagged TIC {g['tic']}: a repeating {g['depth_ppm']:.0f} ppm dip every "
+            f"{g['period']:.3f} d in NASA TESS data, not in any catalogue I checked. Unverified planet candidate, "
+            f"follow-up needed. #TESS #Exoplanets\n{SITE}/live")
+
+
+def x_button(text):
+    return button('https://twitter.com/intent/tweet?text=' + urllib.parse.quote(text), 'Post on X ↗', '#e8edf5')
+
+
+X_NOTE = ('<p style="color:#fbbf24;font-size:12px;margin:8px 0 0">Post on X only after you have submitted it: '
+          'a public post before your submission lets anyone register it first. The button opens X with the text '
+          'filled in; nothing is posted until you press Post.</p>')
 ZENODO = os.getenv('ZENODO_URL', 'https://zenodo.org')
 LIVE = {'drafts': False}            # set in main(): only a real run may create Zenodo drafts
 
@@ -190,6 +214,7 @@ def tess_card(f):
       </table>
       {button(f'{SITE}/submit/vsx/{f["tic"]}', 'Submit to VSX ↗')}
       {zenodo_button('tess', f, rd.as_text(f'{f["name"]}: new variable star', rd.vsx_fields(f), rd.vsx_checklist(), 'vsx'))}
+      {x_button(x_text_tess(f))}{X_NOTE}
       <p style="color:#9ba8c8;font-size:12px;margin:8px 0 0">Opens your submission page: every field ready to copy, the
          official VSX form one click away. The same draft is attached as VSX_draft_TIC{f['tic']}.txt.</p>
     </div>"""
@@ -416,6 +441,7 @@ def hunter_card(g):
       {button(f'{SITE}/submit/ctoi/{g["tic"]}/{g["period"]:.6f}', 'Submit CTOI to ExoFOP ↗', '#fbbf24')}
       {zenodo_button('hunter', g, rd.as_text(f'TIC {g["tic"]}: planet candidate', rd.ctoi_fields(g), rd.ctoi_checklist(), 'ctoi'))}
       {button(f'https://exofop.ipac.caltech.edu/tess/target.php?id={g["tic"]}', 'Check ExoFOP target ↗', '#9ba8c8')}
+      {x_button(x_text_hunter(g))}{X_NOTE}
     </div>"""
 
 
@@ -445,7 +471,7 @@ def send(subject, body, attachments):
     r = requests.post('https://api.resend.com/emails', timeout=60,
                       headers={'Authorization': f'Bearer {os.environ["RESEND_API_KEY"]}',
                                'Content-Type': 'application/json'},
-                      json={'from': os.getenv('NOTIFY_FROM', 'BK357 Robots <onboarding@resend.dev>'),
+                      json={'from': os.getenv('NOTIFY_FROM') or 'BK357 Robots <onboarding@resend.dev>',
                             'to': [os.environ['NOTIFY_TO']], 'subject': subject, 'html': body,
                             **({'attachments': attachments} if attachments else {})})
     if r.status_code >= 300:
@@ -479,13 +505,15 @@ def test_email():
         f'{" (" + E(f["nickname"]) + ")" if f.get("nickname") else ""}<br>'
         f'<span style="color:#9ba8c8">{E(f.get("kind", ""))} · period {E(str(f.get("period_d")))} d'
         f'{" · dip " + E(str(f.get("depth_pct"))) + "%" if f.get("depth_pct") else ""} · status: {E(f.get("status", ""))}</span></td>'
-        f'<td style="padding:6px 0"><a href="{SITE}/submit/vsx/{f["tic"]}" style="color:#4ade80">VSX draft ↗</a></td></tr>'
+        f'<td style="padding:6px 0"><a href="{SITE}/submit/vsx/{f["tic"]}" style="color:#4ade80">VSX draft ↗</a><br>'
+        f'<a href="https://twitter.com/intent/tweet?text={urllib.parse.quote(x_text_tess(f))}" style="color:#e8edf5">Post on X ↗</a></td></tr>'
         for i, f in enumerate(finds[:5]))
     sections += (f'<h3 style="margin:18px 0 6px;color:#22d3ee">Your top candidates, best first</h3>'
                  f'<table style="font-size:14px;color:#e8edf5;border-collapse:collapse">{rows}</table>'
                  '<p style="font-size:13px;color:#9ba8c8">Candidates, not discoveries: no catalogue we checked lists them, '
                  'but each one counts as yours only once VSX accepts your submission. Start with #1. '
-                 'The BK-08 planet hunter has no candidate that survived its checks yet.</p>')
+                 'The BK-08 planet hunter has no candidate that survived its checks yet. '
+                 '“Post on X” opens X with the text filled in; post only after submitting to VSX.</p>')
     body = shell('Test alert: your BK357 e-mails work', 'BK357 ROBOTS · TEST', '#22d3ee', sections,
                  'Test message sent on request from GitHub Actions. Nothing was submitted anywhere.')
     return 'BK357 TEST alert: your robot e-mails work', body
