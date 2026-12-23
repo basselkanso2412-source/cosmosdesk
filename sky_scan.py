@@ -9,8 +9,9 @@ Sources (all real, queried live):
   • AAVSO VSX (Variable Star Index, Watson et al. 2006), via the CDS VizieR mirror at CfA
     (catalogue B/vsx). Used to reject "new" sources that are known variable stars.
   • TNS — the IAU Transient Name Server (wis-tns.org), the official registry of new transients.
-    TNS requires automated clients to identify with a registered user or bot marker, so this
-    module only queries TNS when TNS_ID / TNS_NAME (and TNS_TYPE) are configured.
+    Cross-matched against the daily public-objects catalogue file that TNS publishes for this purpose
+    (guest access, no account needed). If TNS cannot be read, objects are marked "not checked",
+    never "not in TNS".
 
 The "BK357 score" is a transparent ranking heuristic, not a probability of anything. Every
 classification shown is a machine classification until confirmed by spectroscopy.
@@ -21,18 +22,18 @@ import io
 import json
 import math
 import os
-import re
 import threading
 import time
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import requests
 
 ALERCE = 'https://api.alerce.online/ztf/v1'
 STAMP = 'https://avro.alerce.online/get_stamp'
 VSX_CONE = 'https://vizier.cfa.harvard.edu/viz-bin/asu-tsv'
-TNS_SEARCH = 'https://www.wis-tns.org/search'
+TNS_PUBLIC_CSV = 'https://www.wis-tns.org/sites/default/files/tns_public_objects/tns_public_objects.csv.zip'
 UA = 'CosmosDesk-BK357/1.0 (sky scanner)'
 CACHE_TTL = 30 * 60
 
@@ -138,43 +139,104 @@ def vsx_match(obj, radius_arcsec=5):
 
 
 # ── TNS ─────────────────────────────────────────────────────────────────────
+# TNS publishes its whole public catalogue (~220k objects, ~15 MB zipped) once a day, just after UT
+# midnight, and asks automated clients to cross-match against that file rather than its search page
+# (which is capped at 100 rows a page and refuses bot markers that come without an API key).
+# Anyone may download the file with a "guest" marker; a registered user or bot marker is used instead
+# when TNS_ID / TNS_NAME (and TNS_TYPE, plus TNS_API_KEY for a bot) are configured.
+
+TNS_GUEST_NAME = 'CosmosDesk BK357 sky scanner'
+TNS_WINDOW_DAYS = 365        # keep objects discovered in the last year: every hunt looks back ≤ 90 days
+TNS_TTL = 6 * 3600           # the file changes once a day
+_tns_cache = {'t': 0.0, 'data': None}
+_tns_lock = threading.Lock()
+
+
+class TNSUnavailable(Exception):
+    """TNS could not be read; the message says why in words for the page."""
+
 
 def tns_marker():
+    """(User-Agent marker, POST data) for the configured TNS account, or None if none is configured."""
     tid, name = os.getenv('TNS_ID'), os.getenv('TNS_NAME')
     if not (tid and name):
         return None
-    return 'tns_marker' + json.dumps({'tns_id': int(tid), 'type': os.getenv('TNS_TYPE', 'bot'), 'name': name})
+    kind = (os.getenv('TNS_TYPE') or 'bot').strip().lower()
+    key = os.getenv('TNS_API_KEY')
+    if kind == 'bot' and not key:
+        return None                   # TNS rejects a bot marker that comes without its API key
+    marker = 'tns_marker' + json.dumps({'tns_id': int(tid), 'type': kind, 'name': name})
+    return marker, ({'api_key': key} if kind == 'bot' else None)
 
 
-def tns_recent(days=120):
-    marker = tns_marker()
-    if not marker:
-        return None
-    r = requests.get(TNS_SEARCH, params={'discovered_period_value': days, 'discovered_period_units': 'days',
-                                         'format': 'csv', 'num_page': 1000},
-                     headers={'User-Agent': marker}, timeout=30)
-    r.raise_for_status()
-    rows = list(csv.DictReader(io.StringIO(r.text)))
-    out = []
-    for x in rows:
+def _tns_download():
+    guest = ('tns_marker' + json.dumps({'tns_id': 0, 'type': 'guest', 'name': TNS_GUEST_NAME}), None)
+    tries, note = [], None
+    try:
+        own = tns_marker()
+    except ValueError:
+        own, note = None, 'TNS_ID is not a number'
+    if own:
+        tries.append(own)
+    tries.append(guest)
+    for i, (marker, data) in enumerate(tries):
+        req = requests.post if data else requests.get
         try:
-            ra, dec = _sexa(x['RA'], 15), _sexa(x['DEC'], 1)
-        except Exception:
+            r = req(TNS_PUBLIC_CSV, headers={'User-Agent': marker}, data=data, timeout=40)
+        except requests.RequestException as e:
+            raise TNSUnavailable(f'TNS unreachable ({type(e).__name__})')
+        if r.status_code in (401, 403) and i < len(tries) - 1:
+            note = 'TNS refused the configured TNS_ID / TNS_NAME / TNS_TYPE / TNS_API_KEY; used guest access'
             continue
-        out.append({'name': x.get('Name'), 'type': x.get('Obj. Type') or None, 'redshift': x.get('Redshift') or None,
-                    'host': x.get('Host Name') or None, 'disc_date': x.get('Discovery Date (UT)'),
-                    'disc_mag': x.get('Discovery Mag/Flux'), 'reporters': x.get('Reporting Group/s'),
+        if r.status_code == 429:
+            raise TNSUnavailable('TNS rate limit reached (HTTP 429)')
+        if r.status_code != 200:
+            raise TNSUnavailable(f'TNS answered HTTP {r.status_code}')
+        return r.content, note
+    raise TNSUnavailable('TNS refused access')
+
+
+def _tns_parse(blob, now_utc):
+    """Stream the zipped CSV and keep only recent objects, so memory stays small."""
+    try:
+        z = zipfile.ZipFile(io.BytesIO(blob))
+        f = io.TextIOWrapper(z.open(z.namelist()[0]), encoding='utf-8', errors='replace', newline='')
+    except Exception:
+        raise TNSUnavailable('TNS sent an unreadable catalogue file')
+    asof = f.readline().strip().strip('"')               # first line: "2026-12-22 00:00:00"
+    cutoff = (now_utc - timedelta(days=TNS_WINDOW_DAYS)).strftime('%Y-%m-%d')
+    out = []
+    for x in csv.DictReader(f):
+        if (x.get('discoverydate') or '') < cutoff:
+            continue
+        try:
+            ra, dec = float(x['ra']), float(x['declination'])
+        except (TypeError, ValueError, KeyError):
+            continue
+        out.append({'name': ' '.join(p for p in (x.get('name_prefix'), x.get('name')) if p),
+                    'type': x.get('type') or None, 'redshift': x.get('redshift') or None,
+                    'host': None, 'disc_date': (x.get('discoverydate') or '')[:19],
+                    'disc_mag': x.get('discoverymag') or None,
+                    'reporters': x.get('reporting_group') or x.get('reporters') or None,
                     'ra': ra, 'dec': dec})
-    return out
+    if not asof[:4].isdigit():
+        asof = None
+    return out, asof
 
 
-def _sexa(s, scale):
-    s = s.strip()
-    if re.fullmatch(r'[-+]?\d+(\.\d+)?', s):
-        return float(s)
-    sign = -1 if s.startswith('-') else 1
-    p = [abs(float(v)) for v in s.replace('+', '').replace('-', '').split(':')]
-    return sign * (p[0] + p[1] / 60 + p[2] / 3600) * scale
+def tns_recent():
+    """Recent public TNS objects as (list, catalogue date, note). Raises TNSUnavailable."""
+    if _tns_cache['data'] and time.time() - _tns_cache['t'] < TNS_TTL:
+        return _tns_cache['data']
+    with _tns_lock:
+        if _tns_cache['data'] and time.time() - _tns_cache['t'] < TNS_TTL:
+            return _tns_cache['data']
+        blob, note = _tns_download()
+        objs, asof = _tns_parse(blob, datetime.now(timezone.utc))
+        if not objs:
+            raise TNSUnavailable('TNS catalogue file was empty')
+        _tns_cache.update(t=time.time(), data=(objs, asof, note))
+        return _tns_cache['data']
 
 
 def _sep_arcsec(a, b):
@@ -275,12 +337,17 @@ def run_scan(budget_s=50):
     objs = done_objs
     if any(o.get('pending') for o in objs):
         errors.append(f'{sum(1 for o in objs if o.get("pending"))} objects pending details')
-    if True:
-        try:
-            tns = tns_future.result()
-        except Exception as e:
-            tns = None
-            errors.append(f'TNS: {type(e).__name__}')
+    tns, tns_asof, tns_error = None, None, None
+    try:
+        tns, tns_asof, note = tns_future.result()
+        if note:
+            errors.append(note)
+    except TNSUnavailable as e:
+        tns_error = str(e)
+    except Exception as e:
+        tns_error = f'TNS check failed ({type(e).__name__})'
+    if tns_error:
+        errors.append(f'{tns_error}: objects not checked against TNS')
 
     for o in objs:
         if tns is not None:
@@ -308,6 +375,8 @@ def run_scan(budget_s=50):
         'mjd': round(now, 4),
         'tns_connected': tns is not None,
         'tns_count': len(tns) if tns is not None else None,
+        'tns_asof': tns_asof,
+        'tns_error': tns_error,
         'hunts': [{k: h[k] for k in ('key', 'label', 'why', 'cls', 'classifier', 'prob', 'days')} for h in HUNTS],
         'objects': objs,
         'errors': errors,
