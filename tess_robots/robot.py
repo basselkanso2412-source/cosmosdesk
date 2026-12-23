@@ -160,6 +160,20 @@ CATALOGUE_BUDGET_S = 45 * 60          # the whole catalogue stage stops trying a
 CATALOGUE_T0 = [None]
 
 
+def _tsv_rows(txt):
+    """Data rows in a VizieR asu-tsv answer: the lines after each table's '----' rule. Rows can start with a
+    letter (GCVS 'bet Per', ASAS-SN and ATLAS 'J...'), so a row is not recognised by a leading digit."""
+    n, in_rows = 0, False
+    for l in txt.splitlines():
+        if not l.strip() or l.startswith('#'):
+            in_rows = False
+        elif set(l.strip()) <= set('-\t '):
+            in_rows = True
+        elif in_rows:
+            n += 1
+    return n
+
+
 def vizier_count(query):
     """Rows VizieR returns for a query, or 'ERR'. A refusal (e.g. 'Too many requests') has no #RESOURCE header
     and must never be read as zero matches. Fails fast: after 3 dead queries in a row, or once the catalogue
@@ -171,7 +185,7 @@ def vizier_count(query):
             txt = V.get(f'{VIZIER}?{query}', timeout=(10, 30)).text
             if '#RESOURCE' in txt or '#Table' in txt:
                 VIZIER_STATE['fails'] = 0
-                return sum(1 for l in txt.splitlines() if l.strip() and l.strip()[0].isdigit() and '\t' in l)
+                return _tsv_rows(txt)
         except Exception:
             pass
         time.sleep(10 * (i + 1))
