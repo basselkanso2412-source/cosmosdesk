@@ -9,6 +9,10 @@ on:
         description: 'TIC of a TESS find: create ONE unpublished Zenodo draft and stop (no email, no state change)'
         required: false
         default: ''
+      test_email:
+        description: 'Send one TEST email now (no state change)'
+        type: boolean
+        default: false
   workflow_run:                  # alert right after the TESS robots or the BK-08 hunter publish new finds
     workflows: ["BK357 TESS robots", "BK-08 Discovery Hunter"]
     types: [completed]
@@ -40,6 +44,14 @@ jobs:
           key: bk357-state-${{ github.run_id }}
           restore-keys: bk357-state-
 
+      - name: Test email (manual only)
+        if: ${{ github.event.inputs.test_email == 'true' }}
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          NOTIFY_TO: ${{ secrets.NOTIFY_TO }}
+          NOTIFY_FROM: ${{ secrets.NOTIFY_FROM }}
+        run: python scripts/bk357_notify.py --test-email
+
       - name: Zenodo test (manual only)
         if: ${{ github.event.inputs.zenodo_test != '' && github.event.inputs.zenodo_test != null }}
         env:
@@ -48,7 +60,7 @@ jobs:
         run: python scripts/bk357_notify.py --zenodo-test "${{ github.event.inputs.zenodo_test }}"
 
       - name: Scan and email
-        if: ${{ github.event.inputs.zenodo_test == '' || github.event.inputs.zenodo_test == null }}
+        if: ${{ (github.event.inputs.zenodo_test == '' || github.event.inputs.zenodo_test == null) && github.event.inputs.test_email != 'true' }}
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           NOTIFY_TO: ${{ secrets.NOTIFY_TO }}

@@ -453,6 +453,44 @@ def send(subject, body, attachments):
     return r.json().get('id')
 
 
+def test_email():
+    """One clearly labelled TEST email: proves the alert e-mail works. No state change, nothing submitted."""
+    def load(path, default):
+        try:
+            return json.load(open(os.path.join(ROOT, path), encoding='utf-8'))
+        except Exception:
+            return default
+    summ = load('data/hunter/summary.json', {})
+    tess = load('data/tess_discoveries.json', {})
+    cls = summ.get('signals_by_class', {})
+    sections = f"""<p style="font-size:15px;line-height:1.6">This is a <b>test</b>: your BK357 alert e-mails are working.
+      Real alerts arrive only when the robots find something new (a BK-08 planet candidate or a new TESS variable star).</p>
+      <table style="font-size:14px;color:#e8edf5;border-collapse:collapse">
+        <tr><td style="padding:4px 14px 4px 0;color:#9ba8c8">BK-08 hunter</td><td>{E(str(summ.get('stars_processed', '?')))} of {E(str(summ.get('targets_total', '?')))} nearby red dwarfs searched</td></tr>
+        <tr><td style="padding:4px 14px 4px 0;color:#9ba8c8">Signals</td><td>{E(str(cls.get('Confirmed Exoplanet', 0)))} known planets re-found, {E(str(cls.get('False Positive', 0)))} rejected, {E(str(summ.get('hz_priority_candidates', 0)))} habitable-zone candidates</td></tr>
+        <tr><td style="padding:4px 14px 4px 0;color:#9ba8c8">TESS finds</td><td>{len(tess.get('finds', []))} uncatalogued stars on the TESS Discoveries tab</td></tr>
+      </table>"""
+    # Top candidates, best first: the strongest uncatalogued stars, then the rest of the TESS finds.
+    rank = {436693263: 0, 167458680: 1, 208351772: 2, 144289734: 3, 433440773: 4}
+    finds = sorted(tess.get('finds', []), key=lambda f: (rank.get(f.get('tic'), 9), f.get('tic') or 0))
+    rows = ''.join(
+        f'<tr><td style="padding:6px 12px 6px 0;font-weight:800;color:#22d3ee">#{i + 1}</td>'
+        f'<td style="padding:6px 12px 6px 0"><b>{E(f.get("name", ""))}</b>'
+        f'{" (" + E(f["nickname"]) + ")" if f.get("nickname") else ""}<br>'
+        f'<span style="color:#9ba8c8">{E(f.get("kind", ""))} · period {E(str(f.get("period_d")))} d'
+        f'{" · dip " + E(str(f.get("depth_pct"))) + "%" if f.get("depth_pct") else ""} · status: {E(f.get("status", ""))}</span></td>'
+        f'<td style="padding:6px 0"><a href="{SITE}/submit/vsx/{f["tic"]}" style="color:#4ade80">VSX draft ↗</a></td></tr>'
+        for i, f in enumerate(finds[:5]))
+    sections += (f'<h3 style="margin:18px 0 6px;color:#22d3ee">Your top candidates, best first</h3>'
+                 f'<table style="font-size:14px;color:#e8edf5;border-collapse:collapse">{rows}</table>'
+                 '<p style="font-size:13px;color:#9ba8c8">Candidates, not discoveries: no catalogue we checked lists them, '
+                 'but each one counts as yours only once VSX accepts your submission. Start with #1. '
+                 'The BK-08 planet hunter has no candidate that survived its checks yet.</p>')
+    body = shell('Test alert: your BK357 e-mails work', 'BK357 ROBOTS · TEST', '#22d3ee', sections,
+                 'Test message sent on request from GitHub Actions. Nothing was submitted anywhere.')
+    return 'BK357 TEST alert: your robot e-mails work', body
+
+
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
     ap = argparse.ArgumentParser()
@@ -460,7 +498,16 @@ def main():
     ap.add_argument('--state', default='bk357_notified.json')
     ap.add_argument('--only', default='hunter,tess', help='alert streams: hunter,tess,sky,exo')
     ap.add_argument('--zenodo-test', metavar='TIC', help='create one unpublished Zenodo draft for a TESS find, then stop')
+    ap.add_argument('--test-email', action='store_true', help='send one TEST email and stop (no state change)')
     a = ap.parse_args()
+    if a.test_email:
+        subject, body = test_email()
+        if a.dry_run:
+            open('preview_test.html', 'w', encoding='utf-8').write(body)
+            print(f'DRY RUN: "{subject}" · preview_test.html')
+            return
+        print(f'sent test email (id {send(subject, body, [])})')
+        return
     if a.zenodo_test:
         f = rd.find_tess(a.zenodo_test)
         if not f or not os.getenv('ZENODO_TOKEN'):
