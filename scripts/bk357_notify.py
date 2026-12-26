@@ -522,8 +522,12 @@ def test_email():
 HUNT_START = '2026-12-19'                 # first BK-08 hunter run: day 1 of the daily log
 
 
-def daily_post():
-    """The day's X post (robot progress, honest numbers) in an e-mail with a one-tap Post on X button."""
+PHOTO_CID = 'deepscan-live'
+
+
+def daily_post(photo=None):
+    """The day's X post (robot progress, honest numbers) in an e-mail with a one-tap Post on X button.
+    photo: file name of today's 16:9 /live capture, attached inline (cid) so it can be saved and added to the post."""
     from datetime import datetime, timezone, timedelta, date
 
     def load(path, default):
@@ -557,6 +561,15 @@ def daily_post():
                 f'<div style="white-space:pre-wrap;background:#0c1530;border:1px solid #1d2a55;border-radius:10px;'
                 f'padding:14px;font-size:15px;line-height:1.5">{E(text)}</div>'
                 f'<p>{x_button(text)} {button(f"{SITE}/live", "Open DeepScan-BK357 LIVE ↗", "#22d3ee")}</p>')
+    if photo:
+        sections += (f'<p style="font-size:15px;margin:18px 0 8px">Photo for the post (16:9, taken from the LIVE page '
+                     f'just now). It is attached as <b>{E(photo)}</b>: save it, then add it to the post on X, '
+                     f'because the Post on X button can only fill in the text.</p>'
+                     f'<img src="cid:{PHOTO_CID}" width="560" alt="DeepScan-BK357 LIVE" '
+                     f'style="max-width:100%;border-radius:8px;border:1px solid #1d2a55">')
+    else:
+        sections += ('<p style="color:#fbbf24;font-size:13px">No photo today: the LIVE page capture failed. '
+                     'A screenshot of the LIVE page works just as well.</p>')
     body = shell(f'Daily X post · day {day_n}', 'BK357 ROBOTS · DAILY POST', '#22d3ee', sections,
                  'Sent once a day by GitHub Actions. Nothing is posted until you press Post on X.')
     return f'BK357 daily X post · day {day_n}', body, text
@@ -571,15 +584,29 @@ def main():
     ap.add_argument('--zenodo-test', metavar='TIC', help='create one unpublished Zenodo draft for a TESS find, then stop')
     ap.add_argument('--test-email', action='store_true', help='send one TEST email and stop (no state change)')
     ap.add_argument('--daily-post', action='store_true', help="e-mail today's ready-made X post and stop")
+    ap.add_argument('--no-photo', action='store_true', help='daily post without the LIVE page photo')
     a = ap.parse_args()
     if a.daily_post:
-        subject, body, text = daily_post()
+        from datetime import datetime, timezone
+        name, att = f'deepscan-bk357-{datetime.now(timezone.utc):%Y-%m-%d}.png', []
+        if not a.no_photo:
+            try:
+                from live_snapshot import snapshot
+                path = snapshot(os.path.join(ROOT, name))
+                att = [{'filename': name, 'content_id': PHOTO_CID,
+                        'content': base64.b64encode(open(path, 'rb').read()).decode()}]
+                print(f'photo: {path} ({os.path.getsize(path) // 1024} KB)')
+            except Exception as e:
+                print(f'::warning::LIVE page photo failed, sending without it: {type(e).__name__}: {e}')
+        subject, body, text = daily_post(name if att else None)
         print(text)
         if a.dry_run:
+            if att:
+                body = body.replace(f'cid:{PHOTO_CID}', name)       # so the preview shows the photo locally
             open('preview_daily.html', 'w', encoding='utf-8').write(body)
-            print(f'DRY RUN: "{subject}" · preview_daily.html')
+            print(f'DRY RUN: "{subject}" · preview_daily.html' + (f' · {name}' if att else ''))
             return
-        print(f'sent daily post (id {send(subject, body, [])})')
+        print(f'sent daily post (id {send(subject, body, att)})')
         return
     if a.test_email:
         subject, body = test_email()

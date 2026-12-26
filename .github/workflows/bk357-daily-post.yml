@@ -1,5 +1,6 @@
 name: BK357 daily X post
-# Once a day: e-mails the day's ready-made X post (robot progress). Nothing is posted automatically.
+# Once a day: e-mails the day's ready-made X post (robot progress) with a fresh 16:9 photo of
+# cosmosdesk.vercel.app/live attached. Nothing is posted automatically.
 on:
   schedule:
     - cron: '23 17 * * *'       # 17:23 UTC = 19:23 Beirut
@@ -8,7 +9,7 @@ on:
 jobs:
   daily-post:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -16,7 +17,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install requests astropy
+      - run: pip install requests astropy playwright
+      - name: Browser for the LIVE page photo
+        run: python -m playwright install --with-deps chromium
       - name: E-mail today's X post
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
