@@ -2926,7 +2926,7 @@ function renderSkyStatus() {
     <div class="sky-src-row">
       ${ok(true, 'ZTF via ALeRCE', 'live alerts + ML classes')}
       ${ok(true, 'AAVSO VSX', 'known-variable check')}
-      ${ok(d.tns_connected, 'IAU TNS', d.tns_connected ? `${d.tns_count} recent transients cross-checked` : 'not connected yet (site owner: set TNS_ID and TNS_NAME)')}
+      ${ok(d.tns_connected, 'IAU TNS', d.tns_connected ? `${d.tns_count} transients from the last year cross-checked${d.tns_asof ? ' · catalogue of ' + escHtml(d.tns_asof.slice(0, 10)) : ''}` : `objects not checked: ${escHtml(d.tns_error || 'TNS unreachable')}`)}
     </div>
     <div class="sky-meta">Scan ${escHtml(d.generated_utc)} · MJD ${d.mjd} · ${d.objects.length} objects on the robots' list
       ${d.errors.length ? `· <span class="exo-warn">${d.errors.map(escHtml).join(', ')}</span>` : ''}</div>`;
@@ -2970,9 +2970,9 @@ function skyCardHTML(o) {
     : v.match ? `<span class="sky-chk bad">VSX: known variable ${escHtml(v.name)} (${escHtml(v.type)}, ${v.sep_arcsec}″)</span>`
     : '<span class="sky-chk good">VSX: no known variable within 5″</span>';
   const t = o.tns;
-  const tns = t == null ? `<a class="sky-chk unk" href="${o.tns_search_url}" target="_blank" rel="noopener">TNS: check manually ↗</a>`
+  const tns = t == null ? `<a class="sky-chk unk" href="${o.tns_search_url}" target="_blank" rel="noopener" title="TNS could not be read during this scan, so this object was not checked">TNS: not checked, look it up ↗</a>`
     : t.match ? `<span class="sky-chk info">TNS: ${escHtml(t.name)}${t.type ? ' · ' + escHtml(t.type) : ' · unclassified'}${t.redshift ? ' · z=' + escHtml(t.redshift) : ''}</span>`
-    : '<span class="sky-chk good">TNS: not yet reported</span>';
+    : `<span class="sky-chk good" title="Not in the TNS public catalogue${sky.data.tns_asof ? ' of ' + escHtml(sky.data.tns_asof) + ' UTC' : ''}; anything reported since then is not included">TNS: not yet reported</span>`;
   return `
     <article class="sky-card" data-oid="${escHtml(o.oid)}">
       <div class="sky-stamps">${stamp('science', 'New image')}${stamp('template', 'Reference')}${stamp('difference', 'Difference')}</div>

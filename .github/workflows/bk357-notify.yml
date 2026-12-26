@@ -67,6 +67,7 @@ jobs:
           TNS_ID: ${{ secrets.TNS_ID }}
           TNS_NAME: ${{ secrets.TNS_NAME }}
           TNS_TYPE: ${{ secrets.TNS_TYPE }}
+          TNS_API_KEY: ${{ secrets.TNS_API_KEY }}
           ZENODO_TOKEN: ${{ secrets.ZENODO_TOKEN }}
           ZENODO_CREATOR: ${{ secrets.ZENODO_CREATOR }}
         # Only actionable alerts: BK-08 planet candidates (passed deep vetting) and new TESS variable stars.
