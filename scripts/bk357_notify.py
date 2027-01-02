@@ -18,7 +18,7 @@ Zenodo: with the optional ZENODO_TOKEN secret (scope deposit:write), each TESS f
 UNPUBLISHED Zenodo draft (metadata + figures + draft .txt); the email button opens it and you press Publish.
 Without the token the button opens the copy-paste page instead. The robots never publish.
 
-Env: RESEND_API_KEY, NOTIFY_TO   (optional: ZENODO_TOKEN, ZENODO_CREATOR, TNS_ID, TNS_NAME, TNS_TYPE, NOTIFY_FROM)
+Env: RESEND_API_KEY, NOTIFY_TO   (optional: ZENODO_TOKEN, ZENODO_CREATOR, TNS_ID, TNS_NAME, TNS_TYPE, TNS_API_KEY, NOTIFY_FROM)
 Usage: python scripts/bk357_notify.py [--dry-run] [--state bk357_notified.json] [--only tess,sky,exo]
 """
 
@@ -261,7 +261,7 @@ def sky_card(o, reason):
                    f'<small style="color:#9ba8c8">{lab}</small></td>'
                    for k, lab in (('science', 'new'), ('template', 'reference'), ('difference', 'difference')) if k in st)
     t = o.get('tns')
-    reg = ('TNS not connected: check manually' if t is None else
+    reg = ('TNS not checked (registry unreadable at scan time): check manually' if t is None else
            f'TNS: {E(t["name"])} (reported, unclassified)' if t.get('match') else 'TNS: not in the registry at scan time')
     return f"""
     <div style="border:1px solid #2a3f7a;border-radius:10px;padding:16px;margin:0 0 18px;background:#060e20">
