@@ -2919,6 +2919,18 @@ async function loadSky() {
   startSkyLive();
 }
 
+// Say plainly whether this list was scanned just now or is the robots' saved hourly scan, and how old it is.
+function skyScanLabel(d) {
+  const made = d.generated_iso ? new Date(d.generated_iso) : null;
+  if (!made || isNaN(made)) return `Scan ${escHtml(d.generated_utc)}`;
+  const min = Math.max(0, Math.round((Date.now() - made) / 60000));
+  const ago = min < 1 ? 'just now' : min < 90 ? `${min} min ago` : `${(min / 60).toFixed(1)} h ago`;
+  const when = `${escHtml(d.generated_utc)} (${ago})`;
+  return d.source === 'snapshot'
+    ? `<span title="The robots rescan the sky every hour; the newest ZTF alerts below update live">Saved scan ${when} · rescanned hourly</span>`
+    : `Live scan ${when}`;
+}
+
 function renderSkyStatus() {
   const d = sky.data;
   const ok = (on, label, note) => `<span class="sky-src ${on ? 'on' : 'off'}"><i></i>${label}<small>${note}</small></span>`;
@@ -2928,7 +2940,7 @@ function renderSkyStatus() {
       ${ok(true, 'AAVSO VSX', 'known-variable check')}
       ${ok(d.tns_connected, 'IAU TNS', d.tns_connected ? `${d.tns_count} recent transients cross-checked` : 'not connected yet (site owner: set TNS_ID and TNS_NAME)')}
     </div>
-    <div class="sky-meta">Scan ${escHtml(d.generated_utc)} · MJD ${d.mjd} · ${d.objects.length} objects on the robots' list
+    <div class="sky-meta">${skyScanLabel(d)} · MJD ${d.mjd} · ${d.objects.length} objects on the robots' list
       ${d.errors.length ? `· <span class="exo-warn">${d.errors.map(escHtml).join(', ')}</span>` : ''}</div>`;
 }
 

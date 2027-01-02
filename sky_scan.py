@@ -36,6 +36,15 @@ TNS_SEARCH = 'https://www.wis-tns.org/search'
 UA = 'CosmosDesk-BK357/1.0 (sky scanner)'
 CACHE_TTL = 30 * 60
 
+# A full scan makes ~80 calls to ALeRCE and VizieR and takes 25-35 s, too slow for a page load.
+# GitHub Actions (.github/workflows/sky-snapshot.yml) runs the same scan every hour and saves it on the
+# `sky-data` branch. The web endpoint serves that saved scan, labelled with the time it was made,
+# and only scans live itself when the saved one is missing or older than SNAPSHOT_MAX_AGE.
+SNAPSHOT_URL = os.getenv('SKY_SNAPSHOT_URL', 'https://raw.githubusercontent.com/basselkanso2412-source/'
+                                             'cosmosdesk/sky-data/sky_scan.json')
+SNAPSHOT_MAX_AGE = 3 * 3600          # hourly job: allows two missed runs before falling back to a live scan
+SNAPSHOT_RECHECK = 5 * 60            # look for a newer saved scan this often
+
 # What the robots look for. Rarity reflects how few are found per year and how much each one teaches.
 HUNTS = [
     dict(key='young_sn', label='Newborn supernova candidates', classifier='stamp_classifier', cls='SN',
@@ -303,8 +312,11 @@ def run_scan(budget_s=50):
                                '&radius=5&coords_unit=arcsec')
 
     objs.sort(key=lambda o: o['score'], reverse=True)
+    made = datetime.now(timezone.utc)
     return {
-        'generated_utc': datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC'),
+        'generated_utc': made.strftime('%Y-%m-%d %H:%M UTC'),
+        'generated_iso': made.strftime('%Y-%m-%dT%H:%M:%SZ'),
+        'scan_seconds': round(time.time() - t_start, 1),
         'mjd': round(now, 4),
         'tns_connected': tns is not None,
         'tns_count': len(tns) if tns is not None else None,
@@ -322,13 +334,39 @@ def _safe(fn, o):
         return o
 
 
+def load_snapshot():
+    """The scan saved by the hourly GitHub Actions job, or None if missing, unreadable or too old."""
+    try:
+        d = _get(SNAPSHOT_URL, timeout=6).json()
+        made = datetime.fromisoformat(d['generated_iso'].replace('Z', '+00:00'))
+    except Exception:
+        return None
+    if not d.get('objects') or (datetime.now(timezone.utc) - made).total_seconds() > SNAPSHOT_MAX_AGE:
+        return None
+    d['source'] = 'snapshot'
+    return d
+
+
+def _live_scan():
+    data = run_scan()
+    data['source'] = 'live'
+    return data
+
+
 def get_sky_scan():
+    """Fastest honest answer: a fresh in-memory scan, else the hourly saved scan, else a live scan.
+    Every answer carries generated_iso (when the scan was made) and source ('snapshot' or 'live')."""
     if _cache['data'] and time.time() - _cache['t'] < CACHE_TTL:
         return _cache['data']
     with _lock:
         if _cache['data'] and time.time() - _cache['t'] < CACHE_TTL:
             return _cache['data']
-        data = run_scan()
+        snap = load_snapshot()
+        if snap:
+            # hold it briefly, then look again for the next hourly scan
+            _cache.update(t=time.time() - CACHE_TTL + SNAPSHOT_RECHECK, data=snap)
+            return snap
+        data = _live_scan()
         prev = _cache['data']
         partial = bool(data['errors'])
         if prev and partial and len(prev['objects']) > len(data['objects']):
