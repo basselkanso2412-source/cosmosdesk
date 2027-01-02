@@ -11,3 +11,5 @@ venv/
 .vercel
 bk357_notified.json
 bk357_alert_preview.html
+preview_*.html
+deepscan-bk357-*.png
